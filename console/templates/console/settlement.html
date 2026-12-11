@@ -1,0 +1,24 @@
+{% extends "console/base.html" %}{% load humanize %}
+{% block content %}
+<div class="page-head"><div><h1>สรุปยอดส่งมอบ</h1><p>นับจำนวนชุดอาหารที่ร้านสแกนคูปองแล้ว (ส่งมอบสำเร็จ) · ระบบนี้ไม่คิดเงิน — การเงินคำนวณการจ่ายจากจำนวนชุดเอง</p></div>
+  <div class="row"><a class="btn" href="/staff/reports/report.csv">⬇ รายงานรายร้าน (CSV)</a><a class="btn" href="/staff/reports/report.pdf">⬇ PDF</a>
+  {% if role != 'CW' %}<a class="btn" href="/settlement.csv" title="จำนวนชุด / ขวด รายร้าน รายจุด">⬇ Settlement (CSV)</a><a class="btn" href="/settlement/scans.csv" title="ทุกการสแกนที่ส่งมอบสำเร็จ: เวลา · ร้าน · รหัสคูปอง">⬇ รายการสแกนอาหาร (CSV)</a><a class="btn" href="/settlement/scans.csv?kind=water" title="ทุกการสแกนคูปองน้ำที่สำเร็จ: เวลา · จุด · รหัสคูปอง">⬇ รายการสแกนน้ำ (CSV)</a>{% endif %}
+  {% if role != 'CW' %}{% if s.settled_at %}<form method="post" action="/settlement/close/" class="inline">{% csrf_token %}<button name="action" value="reopen" class="btn btn-sm">เปิดยอดอีกครั้ง</button></form>
+  {% else %}<form method="post" action="/settlement/close/" class="inline" onsubmit="return confirm('ปิดยอด? การสแกนทุกช่องทางจะถูกล็อก')">{% csrf_token %}<button class="btn btn-primary">ปิดยอด + ล็อกการสแกน</button></form>{% endif %}{% endif %}</div></div>
+{% if s.settled_at %}<div class="alert ok">ปิดยอดแล้ว {{ s.settled_at|date:"d/m/Y H:i" }} โดย {{ s.settled_by }} · ดาวน์โหลด {{ name }} ได้ด้านบน (จำนวนชุดรายร้าน ไม่มีข้อมูลราย token)</div>
+{% elif role == 'CW' %}<div class="alert info">Staff-CW ดูได้อย่างเดียว · การปิดยอดและ export รายการสแกนทำโดย Admin / Staff-WD</div>{% endif %}
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="kpi accent"><div class="label">ส่งมอบอาหารแล้ว</div><div class="value">{{ food_qty|intcomma }} <small>ชุด</small></div><div class="sub">{{ food|length }} ร้าน · 1 คูปอง = 1 ชุด</div></div>
+  <div class="kpi"><div class="label">เทียบเป้ารวม</div><div class="value">{% if food_pct is not None %}{{ food_pct }}%{% else %}—{% endif %}</div><div class="sub">เป้ารวม {{ food_target|intcomma }} ชุด</div></div>
+  <div class="kpi"><div class="label">คูปองอาหารที่ออก</div><div class="value">{{ coupons|intcomma }}</div><div class="sub">ยังไม่ใช้ {{ unused|intcomma }}</div></div>
+  <div class="kpi"><div class="label">น้ำดื่ม (ขวด)</div><div class="value">{{ water_qty|intcomma }}</div><div class="sub">{{ water|length }} จุด · คูปองน้ำ {{ water_coupons|intcomma }} ใบ ยังไม่ใช้ {{ water_unused|intcomma }}</div></div>
+</div>
+<div class="grid g-2-1">
+<div class="card flat"><h2>ร้านอาหาร</h2><div class="tbl-wrap"><table class="tbl"><tr><th>รหัส</th><th>ร้าน</th><th>โซน</th><th class="num">เป้า</th><th class="num">ส่งมอบ (ชุด)</th><th class="num">%</th><th>สแกนล่าสุด</th></tr>
+{% for r in food %}<tr><td class="mono">{{ r.shop_code }}</td><td>{{ r.shop_name }}</td><td>{{ r.zone }}</td><td class="num muted">{{ r.target_qty|default:"—" }}</td><td class="num"><b>{{ r.qty|intcomma }}</b></td><td class="num">{% if r.pct is not None %}{{ r.pct }}{% else %}—{% endif %}</td><td class="small">{{ r.last_at|default:"—" }}</td></tr>{% endfor %}
+<tr><td colspan="3"><b>รวม</b></td><td class="num"><b>{{ food_target|intcomma }}</b></td><td class="num"><b>{{ food_qty|intcomma }}</b></td><td class="num"><b>{% if food_pct is not None %}{{ food_pct }}{% endif %}</b></td><td></td></tr></table></div></div>
+<div class="card flat"><h2>จุดแจกน้ำ</h2><table class="tbl"><tr><th>รหัส</th><th>จุด</th><th class="num">ขวด</th><th>ล่าสุด</th></tr>
+{% for r in water %}<tr><td class="mono">{{ r.shop_code }}</td><td>{{ r.shop_name }}</td><td class="num">{{ r.qty|intcomma }}</td><td class="small">{{ r.last_at|default:"—" }}</td></tr>{% endfor %}
+<tr><td colspan="2"><b>รวม</b></td><td class="num"><b>{{ water_qty|intcomma }}</b></td><td></td></tr></table></div>
+</div>
+{% endblock %}

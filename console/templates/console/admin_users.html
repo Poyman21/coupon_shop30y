@@ -1,0 +1,19 @@
+{% extends "console/base.html" %}
+{% block content %}
+<div class="page-head"><div><h1>ผู้ใช้ Admin / Staff</h1><p>username ที่ Admin ตั้ง (เช่น staff01) — ไม่เก็บชื่อ-นามสกุลหรือรหัสพนักงาน</p>
+  <p class="small muted" style="margin:4px 0 0"><b>Staff-WD</b> = ทีม WD เห็นทุกหน้า Dashboard · Monitor · แผนที่ · รายงาน · สรุปยอดส่งมอบ · ตั้งเป้าร้าน · เก็บตกคูปอง · ปิดยอด · export รายการสแกนราย QR &nbsp;·&nbsp; <b>Staff-CW</b> = organizer ที่จ้างมา ดู Monitor / Dashboard / แผนที่ และ export รายงานร้าน·จุดน้ำได้เท่านั้น</p></div><a class="btn" href="/console/users/mfa/">ตั้งค่า authenticator ของฉัน</a></div>
+<div class="grid g-2-1">
+  <div class="card flat"><table class="tbl"><tr><th>username</th><th>role</th><th>MFA</th><th>login ล่าสุด</th><th>สถานะ</th><th></th></tr>
+  {% for u in users %}<tr><td class="mono">{{ u.username }}</td><td><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="id" value="{{ u.id }}"><input type="hidden" name="action" value="role"><select name="role" onchange="this.form.submit()" title="เปลี่ยน role" {% if u == user %}disabled{% endif %}>{% for k, label in roles %}<option value="{{ k }}" {% if u.role == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></form></td>
+    <td>{% if u.mfa_secret %}<span class="badge ok">เปิด</span>{% else %}<span class="badge">ปิด</span>{% endif %}</td><td class="small">{{ u.last_login|date:"d/m H:i"|default:"—" }}</td>
+    <td>{% if u.is_active %}<span class="badge ok">ใช้งาน</span>{% else %}<span class="badge bad">ปิด</span>{% endif %}</td>
+    <td class="nowrap"><form method="post" class="inline">{% csrf_token %}<input type="hidden" name="id" value="{{ u.id }}"><button name="action" value="reset" class="btn btn-sm">รีเซ็ตรหัสผ่าน</button>
+      <button name="action" value="toggle" class="btn btn-sm {% if u.is_active %}btn-danger{% endif %}">{% if u.is_active %}ปิดบัญชี{% else %}เปิดบัญชี{% endif %}</button>
+      {% if u.mfa_secret %}<button name="action" value="mfa_off" class="btn btn-sm">ปิด MFA</button>{% endif %}</form></td></tr>{% endfor %}</table></div>
+  <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="create"><h2>สร้างบัญชี</h2>
+    <div class="field"><label>username</label><input type="text" name="username" placeholder="staff03" required></div>
+    <div class="field"><label>role</label><select name="role">{% for k, label in roles %}<option value="{{ k }}" {% if k == 'STAFF' %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="field"><label>รหัสผ่าน (ว่าง = สุ่ม)</label><input type="text" name="password"></div>
+    <button class="btn btn-primary">สร้าง</button></form>
+</div>
+{% endblock %}

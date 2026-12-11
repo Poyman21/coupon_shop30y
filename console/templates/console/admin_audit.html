@@ -1,0 +1,8 @@
+{% extends "console/base.html" %}
+{% block content %}
+<h1>Audit log (Host)</h1><p class="muted small">บัญชีที่ใช้งาน · การกระทำ · เวลา — ไม่เก็บ IP</p>
+<div class="card flat"><div class="tbl-wrap"><table class="tbl"><tr><th>เวลา</th><th>ผู้ใช้</th><th>การกระทำ</th><th>เป้าหมาย</th><th>รายละเอียด</th></tr>
+{% for a in page %}<tr><td class="small nowrap">{{ a.created_at|date:"d/m H:i:s" }}</td><td>{{ a.actor }}</td><td><span class="badge orange">{{ a.action }}</span></td><td class="mono small">{{ a.target }}</td><td class="small">{{ a.detail }}</td></tr>
+{% empty %}<tr><td colspan="5" class="muted">ว่าง</td></tr>{% endfor %}</table></div>
+{% if page.paginator.num_pages > 1 %}<div class="row" style="margin-top:10px">{% if page.has_previous %}<a class="btn btn-sm" href="?page={{ page.previous_page_number }}">‹</a>{% endif %}<span class="small muted">หน้า {{ page.number }}/{{ page.paginator.num_pages }}</span>{% if page.has_next %}<a class="btn btn-sm" href="?page={{ page.next_page_number }}">›</a>{% endif %}</div>{% endif %}</div>
+{% endblock %}

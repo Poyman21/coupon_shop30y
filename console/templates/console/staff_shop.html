@@ -1,0 +1,26 @@
+{% extends "console/base.html" %}
+{% block content %}
+<div class="page-head"><div><h1>{{ sh.code }} · {{ sh.name }}</h1><p>โซน {{ sh.zone|default:"-" }} · {% if sh.is_food %}ร้านอาหาร{% else %}จุดแจกน้ำ{% endif %}</p></div>
+  <div class="row"><span class="small muted" id="upd"></span>{% if role == 'ADMIN' %}<a class="btn" href="/console/shops/{{ sh.code }}/">จัดการร้าน</a>{% endif %}<a class="btn" href="/staff/reports/report.csv?shop={{ sh.code }}">⬇ CSV</a><a class="btn" href="/staff/reports/report.pdf?shop={{ sh.code }}">⬇ PDF</a></div></div>
+<div class="grid g4" style="margin-bottom:16px">
+  <div class="kpi accent"><div class="label">{% if sh.is_food %}มอบแล้ว / เป้า{% else %}ตัดสิทธิ์{% endif %}</div><div class="value" id="k-ok">—</div><div class="bar" style="margin-top:6px"><i id="k-bar" style="width:0"></i></div></div>
+  <div class="kpi"><div class="label">สแกนซ้ำ</div><div class="value" id="k-dup">—</div></div>
+  <div class="kpi"><div class="label">เครื่อง ออนไลน์ / เข้าระบบ</div><div class="value" id="k-dev">—</div><div class="sub" id="k-used"></div></div>
+  <div class="kpi"><div class="label">สแกนล่าสุด</div><div class="value" id="k-last">—</div><div class="sub" id="k-flag"></div></div>
+</div>
+<div class="grid g2">
+  <div class="card"><h2>รายชั่วโมง</h2><div id="hourly"></div></div>
+  <div class="card"><h2>สแกนล่าสุด</h2><table class="tbl" id="recent"></table></div>
+</div>
+<div class="card" style="margin-top:16px"><h2>เครื่องที่ใช้แอปสแกน</h2><p class="small muted" style="margin-top:0">ทุกเครื่องที่เข้าแอปของ{% if sh.is_food %}ร้าน{% else %}จุด{% endif %}นี้ · ออนไลน์ = ติดต่อ server ภายใน 2 นาทีล่าสุด</p><table class="tbl" id="devs"></table></div>
+{% endblock %}
+{% block scripts %}<script>
+const $=(id)=>document.getElementById(id),food={{ sh.is_food|yesno:"true,false" }};
+App.poll(async()=>{const d=await App.api('/staff/api/shop/{{ sh.code|escapejs }}');if(d.error)return;const s=d.shop;
+  $('k-ok').innerHTML=App.n(s.ok)+(s.target?' <small>/ '+s.target+'</small>':''); $('k-bar').style.width=(s.target?Math.min(100,s.ok*100/s.target):0)+'%';
+  $('k-dup').textContent=s.dup; $('k-dev').textContent=s.online+' / '+s.devices;$('k-used').textContent='เคยสแกน '+(s.used||0)+' เครื่อง'; $('k-last').textContent=s.last||'—'; $('k-flag').textContent=s.flag_labels.join(' ');
+  App.barChart($('hourly'),d.hourly,{unit:food?'ชุด':'สิทธิ์'});
+  $('recent').innerHTML='<tr><th>เวลา</th><th>token ย่อ</th><th>ผล</th><th>เครื่อง</th></tr>'+d.recent.map(r=>'<tr><td class="small">'+r.t+'</td><td class="mono small">'+r.token+'</td><td><span class="badge '+(r.result==='OK'?'ok':'bad')+'">'+r.result+'</span></td><td class="small">'+App.esc(r.device)+'</td></tr>').join('');
+  $('devs').innerHTML='<tr><th>เครื่อง</th><th class="num">'+(food?'ส่งมอบ (ชุด)':'แจก (ขวด)')+'</th><th>ติดต่อล่าสุด</th><th>สถานะ</th></tr>'+(d.devices.length?d.devices.map(v=>'<tr><td>'+App.esc(v.label)+'</td><td class="num">'+App.n(v.ok)+'</td><td class="small">'+v.last_seen+'</td><td>'+(v.revoked?'<span class="badge">ถูกตัดออก</span>':v.online?'<span class="badge ok">ออนไลน์</span>':'<span class="badge">ไม่ได้ใช้งานตอนนี้</span>')+'</td></tr>').join(''):'<tr><td colspan="4" class="muted">ยังไม่มีเครื่องเข้าระบบ</td></tr>');
+  $('upd').textContent='● '+new Date().toLocaleTimeString('th-TH');},2000);
+</script>{% endblock %}

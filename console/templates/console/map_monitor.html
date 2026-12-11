@@ -1,0 +1,72 @@
+{% extends "console/base.html" %}{% load static %}
+{% block title %}แผนที่ร้าน{% endblock %}
+{% block content %}
+{% include "console/_dashtabs.html" %}
+<div class="grid g5" style="margin-bottom:14px">
+  <div class="kpi"><div class="label">ชุดที่ต้องมอบทั้งหมด</div><div class="value" id="k-total">—</div><div class="sub" id="k-total-sub"></div></div>
+  <div class="kpi accent"><div class="label">ส่งมอบแล้ว (ชุด)</div><div class="value" id="k-ok">—</div><div class="sub" id="k-ok-sub"></div></div>
+  <div class="kpi"><div class="label">ภาพรวมเทียบเป้า</div><div class="value" id="k-pct">—</div><div class="bar" style="margin-top:6px"><i id="k-bar" style="width:0"></i></div></div>
+  <div class="kpi"><div class="label">ร้านบนแผนที่</div><div class="value" id="k-placed">—</div><div class="sub" id="k-placed-sub"></div></div>
+  <div class="kpi"><div class="label">ต้องดูแล (บนแผนที่)</div><div class="value" id="k-low">—</div><div class="sub">ยังไม่เริ่ม หรือไม่มีสแกนเกิน 30 นาที</div></div>
+</div>
+<div class="grid g-2-1">
+  <div class="card" style="padding:12px">
+    <div class="row between" style="margin-bottom:10px">
+      <div class="row" style="gap:14px">
+        <label class="check small"><input type="checkbox" id="o-lab" checked> Label + ชุดที่เหลือ</label>
+        <label class="check small"><input type="checkbox" id="o-water" checked> จุดแจกน้ำ</label>
+        <select id="o-zone" class="small"><option value="">ทุกโซน</option></select>
+      </div>
+      <div class="row" style="gap:6px">{% if role == 'ADMIN' %}<a class="btn btn-sm" href="/console/map/">✏️ วางจุดร้าน</a>{% endif %}<button type="button" class="btn btn-sm" id="fs">⛶ เต็มจอ</button></div>
+    </div>
+    <div class="smap-wrap" id="wrap"><div id="map"></div></div>
+    <div style="margin-top:10px" id="legend"></div>
+  </div>
+  <div class="stack">
+    <div class="card"><h2>เหลือต้องมอบมากที่สุด</h2><table class="tbl" id="low"></table></div>
+    <div class="card" id="unplaced-card"><h2>ยังไม่ได้วางบนแผนที่</h2><p class="small muted" id="unplaced"></p></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'common/sitemap.js' %}"></script><script>
+(function(){
+const $=(id)=>document.getElementById(id);
+const map=SiteMap.create($('map'),{src:'{{ map_src|escapejs }}',w:{{ map_w }},h:{{ map_h }}});
+$('legend').innerHTML=SiteMap.legendHTML();
+let last=null;const zones=new Set();
+function items(d){
+  const z=$('o-zone').value,showW=$('o-water').checked;
+  const food=d.food.map(s=>({code:s.code,kind:'FOOD',x:s.map_x,y:s.map_y,label:s.map_label||s.code,
+    rgb:App.shopBand(s).rgb,text:App.remainText(s),warn:s.flags.includes('over')||s.flags.includes('dup'),
+    href:'/staff/shop/'+s.code+'/',hidden:!!z&&s.zone!==z,
+    title:'<b>'+App.esc(s.code+' · '+s.name)+'</b><br>โซน '+App.esc(s.zone||'-')+'<br>'+(s.target?'เหลือต้องมอบ <b>'+App.n(App.remaining(s))+'</b> ชุด · มอบแล้ว '+App.n(s.ok)+' / '+App.n(s.target):'มอบแล้ว '+App.n(s.ok)+' ชุด (ไม่มีเป้า)')+
+      '<br><b>'+App.shopBand(s).label+'</b><br>สแกนล่าสุด '+(s.last||'—')+' · ออนไลน์ '+s.online+'/'+s.devices+' เครื่อง'+(s.flag_labels.length?'<br>'+App.esc(s.flag_labels.join(' ')):'')}));
+  const water=showW?d.water.map(s=>({code:s.code,kind:'WATER_POINT',x:s.map_x,y:s.map_y,label:s.map_label||s.code,text:App.n(s.ok)+' ขวด',
+    href:'/staff/shop/'+s.code+'/',hidden:!!z&&s.zone!==z,
+    title:'<b>'+App.esc(s.code+' · '+s.name)+'</b><br>แจกแล้ว '+App.n(s.ok)+' ขวด · ล่าสุด '+(s.last||'—')})):[];
+  return food.concat(water);
+}
+function draw(){if(!last)return;map.render(items(last),{heat:false,labels:$('o-lab').checked});}
+['o-lab','o-water','o-zone'].forEach(id=>$(id).addEventListener('input',draw));
+$('fs').onclick=()=>{const w=$('wrap');document.fullscreenElement?document.exitFullscreen():w.requestFullscreen&&w.requestFullscreen();};
+document.addEventListener('fullscreenchange',()=>setTimeout(draw,50));
+App.poll(async()=>{
+  const d=await App.api('/staff/api/map');if(d.error)return;last=d;const k=d.kpi;App.contactAlert(document.getElementById('contact-alert'),d.food.concat(d.water),{minutes:{{ event.offline_alert_min }},unit:'แห่ง',place:'ร้าน/จุด',hideNoDevice:true});
+  d.food.forEach(s=>{if(s.zone&&!zones.has(s.zone)){zones.add(s.zone);const o=document.createElement('option');o.textContent=s.zone;$('o-zone').appendChild(o);}});
+  $('k-total').textContent=App.n(k.target);$('k-total-sub').textContent='เหลือต้องมอบ '+App.n(Math.max(0,k.target-k.ok))+' ชุด';$('k-ok').textContent=App.n(k.ok);$('k-ok-sub').textContent='เป้ารวม '+App.n(k.target)+' ชุด';
+  $('k-pct').textContent=k.pct+'%';$('k-bar').style.width=Math.min(100,k.pct)+'%';
+  $('k-placed').innerHTML=k.placed+' <small>/ '+k.shops+'</small>';$('k-placed-sub').textContent='จุดแจกน้ำ '+k.placed_water+' / '+k.points;
+  const placed=d.food.filter(s=>s.map_x!=null);
+  $('k-low').textContent=placed.filter(s=>s.flags.includes('not_started')||s.flags.includes('idle')).length;
+  const low=placed.filter(s=>s.target&&s.ok<s.target&&s.status==='ACTIVE').sort((a,b)=>App.remaining(b)-App.remaining(a)).slice(0,10);
+  $('low').innerHTML='<tr><th>ร้าน</th><th class="num">ส่งมอบ/เป้า</th><th class="num">เหลือ</th></tr>'+(low.length?low.map(s=>
+    '<tr><td><span class="smap-dot" style="width:10px;height:10px;border-width:1px;background:'+App.rgba(App.shopBand(s).rgb)+'"></span> <a href="/staff/shop/'+s.code+'/">'+App.esc(s.map_label||s.code)+'</a> <span class="small muted">'+App.esc(s.name)+'</span></td><td class="num">'+s.ok+'/'+s.target+'</td><td class="num"><b>'+App.n(App.remaining(s))+'</b></td></tr>').join(''):'<tr><td colspan="3" class="muted">—</td></tr>');
+  const un=d.food.concat(d.water).filter(s=>s.map_x==null);
+  $('unplaced-card').classList.toggle('hidden',!un.length);
+  $('unplaced').innerHTML=un.length+' แห่ง: '+un.slice(0,40).map(s=>App.esc(s.code)).join(', ')+(un.length>40?' …':'')+{% if role == 'ADMIN' %}' · <a href="/console/map/">ไปวางจุด</a>'{% else %}' · ให้ Admin วางจุด'{% endif %};
+  draw();
+  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลา '+d.clock.hm;
+  if(window.__setClock)window.__setClock(d.clock);
+},3000);
+})();
+</script>{% endblock %}

@@ -52,10 +52,12 @@ def _find_coupon(vkind, value):
     return None
 
 
-def scan(content, shop, device=None, client_ref="", at=None, source=Redemption.APP):
+def scan(content, shop, device=None, client_ref="", at=None, source=Redemption.APP, dry=False, guard=True):
     """Scan one coupon at `shop` (food shop or water point). Returns a dict for the UI.
 
     Never says WHICH other shop used a coupon -- only "another shop" + time.
+    dry=True: say what the scan would give, deduct and record nothing (Admin test scan, backfill preview).
+    guard=False: skip the water "same coupon still in front of the camera" check (backfill).
     """
     at = at or timezone.now()
     rkind = Redemption.FOOD if shop.is_food else Redemption.WATER
@@ -85,7 +87,12 @@ def scan(content, shop, device=None, client_ref="", at=None, source=Redemption.A
     else:
         res = None
 
-    if res is None and not shop.is_food and Redemption.objects.filter(
+    if dry:
+        if res is None:
+            res = "OK" if c.uses_left > 0 else "DUPLICATE"
+        return dict(_payload(res, c, shop, at), dry=True, recorded=False)
+
+    if res is None and guard and not shop.is_food and Redemption.objects.filter(
             kind=rkind, token=c.token, shop=shop, result="OK", received_at__gte=timezone.now() - WATER_GUARD).exists():
         p = _payload("HOLD", c, shop, at)
         p["recorded"] = False

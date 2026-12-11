@@ -1,7 +1,7 @@
-{% extends "shop/base.html" %}
+{% extends "console/base.html" %}
 {% block title %}Dashboard น้ำดื่ม{% endblock %}
 {% block content %}
-{% with tab="water" %}{% include "shop/_dashtabs.html" %}{% endwith %}
+{% with tab="water" %}{% include "console/_dashtabs.html" %}{% endwith %}
 <div class="grid g6" style="margin-bottom:16px">
   <div class="kpi"><div class="label">ขวดที่ต้องแจกทั้งหมด</div><div class="value" id="k-total">—</div><div class="sub" id="k-total-sub"></div></div>
   <div class="kpi accent"><div class="label">แจกน้ำแล้ว (ขวด)</div><div class="value" id="k-used">—</div><div class="sub" id="k-used-sub"></div><div class="bar" style="margin-top:6px"><i id="k-bar" style="width:0"></i></div></div>
@@ -28,8 +28,8 @@ App.poll(async()=>{
   $('k-on').innerHTML=k.points_on+' <small>/ '+k.points+' จุด</small>'; $('k-on-sub').textContent=k.online+' เครื่องออนไลน์';
   App.barChart($('hourly'),d.hourly,{unit:'ขวด'});
   const max=Math.max(1,...d.points.map(p=>p.ok));
-  $('points').innerHTML=d.points.map(p=>'<div style="margin-bottom:12px"><div class="row between small"><a href="/admin/shop/shop/?q='+p.code+'"><b>'+p.code+'</b> '+App.esc(p.name)+'</a><span class="num">'+App.n(p.ok)+' ขวด</span></div><div class="bar"><i style="width:'+(p.ok*100/max)+'%"></i></div><div class="tiny muted">ซ้ำ '+p.dup+' · ปฏิเสธอื่น '+p.bad+' · ออนไลน์ '+p.online+' เครื่อง</div></div>').join('');
-  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลางาน '+d.clock.hm;
+  $('points').innerHTML=d.points.map(p=>'<div style="margin-bottom:12px"><div class="row between small"><a href="/staff/shop/'+p.code+'/"><b>'+p.code+'</b> '+App.esc(p.name)+'</a><span class="num">'+App.n(p.ok)+' ขวด</span></div><div class="bar"><i style="width:'+(p.ok*100/max)+'%"></i></div><div class="tiny muted">ซ้ำ '+p.dup+' · ปฏิเสธอื่น '+p.bad+' · ออนไลน์ '+p.online+' เครื่อง</div></div>').join('');
+  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลา '+d.clock.hm;
   if(window.__setClock) window.__setClock(d.clock);
 },2000);
 </script>{% endblock %}

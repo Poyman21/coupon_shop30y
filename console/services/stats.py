@@ -1,4 +1,4 @@
-"""Aggregates for the staff dashboard.
+"""Aggregates for dashboards / monitors / settlement / reports.
 
 PRIVACY: every function returns totals (per shop, per point, per hour). Nothing resolves to a person.
 """
@@ -9,6 +9,7 @@ from django.db.models import Count, Max, Q, Sum
 from django.db.models.functions import TruncHour
 from django.utils import timezone
 
+from shop.context import clock
 from shop.models import Coupon, EventSetting, Redemption, Shop, ShopDevice
 from shop.services.access import ONLINE_WINDOW
 
@@ -16,9 +17,13 @@ IDLE_MIN = 30
 DUP_ALERT = 0.05
 
 
-def clock():
-    t = timezone.localtime()
-    return {"hm": f"{t:%H:%M}", "iso": t.isoformat()}
+def _hours(s):
+    o, c = timezone.localtime(s.scan_open_at), timezone.localtime(s.scan_close_at)
+    out, h = [], o.replace(minute=0, second=0, microsecond=0)
+    while h < c and len(out) < 48:
+        out.append(h)
+        h += timedelta(hours=1)
+    return out
 
 
 def _hourly(qs, s):
@@ -26,21 +31,17 @@ def _hourly(qs, s):
     rows = {timezone.localtime(k).replace(minute=0, second=0, microsecond=0): v for k, v in
             qs.annotate(h=TruncHour("created_at", tzinfo=tz)).values("h").annotate(n=Count("id")).values_list("h", "n")
             if k}
-    o, c = timezone.localtime(s.scan_open_at), timezone.localtime(s.scan_close_at)
-    out, h = [], o.replace(minute=0, second=0, microsecond=0)
-    while h < c and len(out) < 48:
-        out.append({"label": f"{h:%H}:00", "value": rows.get(h, 0), "title": f"{h:%H}:00–{h:%H}:59"})
-        h += timedelta(hours=1)
-    return out
+    return [{"label": f"{h:%H}:00", "value": rows.get(h, 0), "title": f"{h:%H}:00–{h:%H}:59"} for h in _hours(s)]
 
 
-def shop_rows(kind):
+def shop_rows(kind=Shop.FOOD):
     s = EventSetting.get()
     now = timezone.now()
     rk = Redemption.FOOD if kind == Shop.FOOD else Redemption.WATER
     agg = {r["shop_id"]: r for r in Redemption.objects.filter(kind=rk).values("shop_id").annotate(
         ok=Count("id", filter=Q(result="OK")), dup=Count("id", filter=Q(result="DUPLICATE")),
-        bad=Count("id", filter=~Q(result__in=["OK", "DUPLICATE"])), last=Max("created_at", filter=Q(result="OK")))}
+        bad=Count("id", filter=~Q(result__in=["OK", "DUPLICATE"])), last=Max("created_at", filter=Q(result="OK")),
+        used=Count("device", filter=Q(result="OK"), distinct=True))}
     live = ShopDevice.objects.filter(revoked=False)
     online = dict(live.filter(last_seen_at__gte=now - ONLINE_WINDOW).values("shop_id").annotate(n=Count("id"))
                   .values_list("shop_id", "n"))
@@ -80,12 +81,18 @@ def shop_rows(kind):
                     "pct": round(ok * 100 / target, 1) if target else None,
                     "remaining": max(0, target - ok) if target else None,
                     "last": timezone.localtime(last).strftime("%H:%M") if last else None,
-                    "online": online.get(sh.id, 0), "devices": devices.get(sh.id, 0), "contact_min": gone,
-                    "flags": [f[0] for f in flags], "flag_labels": [f[1] for f in flags]})
+                    "last_at": timezone.localtime(last).strftime("%d/%m/%Y %H:%M:%S") if last else None,
+                    "idle_min": int((now - last).total_seconds() // 60) if last else None,
+                    "online": online.get(sh.id, 0), "devices": devices.get(sh.id, 0),
+                    "used": a.get("used", 0),  # devices that have scanned at least one coupon OK
+                    "contact": timezone.localtime(seen).strftime("%H:%M") if seen else None, "contact_min": gone,
+                    "flags": [f[0] for f in flags], "flag_labels": [f[1] for f in flags],
+                    "map_x": sh.map_x, "map_y": sh.map_y, "map_label": sh.map_label})
     return out
 
 
 def coupon_total(kind):
+    """Usable paper coupons of one kind (food / water)."""
     return Coupon.objects.filter(kind=kind, status=Coupon.ACTIVE).aggregate(n=Sum("max_uses"))["n"] or 0
 
 
@@ -124,6 +131,7 @@ def food_summary():
 
 
 def water_summary():
+    """Water dashboard: paper water coupons (1 coupon = 1 bottle) handed out at the water points."""
     s = EventSetting.get()
     points = shop_rows(Shop.WATER_POINT)
     total = coupon_total(Coupon.WATER)
@@ -138,4 +146,46 @@ def water_summary():
                 "online": sum(p["online"] for p in points)},
         "points": points,
         "hourly": _hourly(Redemption.objects.filter(kind=Redemption.WATER, result="OK"), s),
+        "points_hourly": _points_hourly(s),
     }
+
+
+def _points_hourly(s):
+    tz = timezone.get_current_timezone()
+    rows = (Redemption.objects.filter(kind=Redemption.WATER, result="OK")
+            .annotate(h=TruncHour("created_at", tzinfo=tz)).values("shop__code", "h").annotate(n=Count("id")))
+    hours = _hours(s)
+    grid = defaultdict(lambda: [0] * len(hours))
+    idx = {h: i for i, h in enumerate(hours)}
+    for r in rows:
+        h = timezone.localtime(r["h"]).replace(minute=0, second=0, microsecond=0) if r["h"] else None
+        if h in idx:
+            grid[r["shop__code"]][idx[h]] += r["n"]
+    return {"hours": [f"{h:%H}" for h in hours], "rows": dict(grid)}
+
+
+def shop_detail(shop, recent=20):
+    s = EventSetting.get()
+    me = next(r for r in shop_rows(shop.kind) if r["id"] == shop.id)
+    rk = Redemption.FOOD if shop.is_food else Redemption.WATER
+    qs = Redemption.objects.filter(shop=shop, kind=rk)
+    last = [{"t": timezone.localtime(r.created_at).strftime("%H:%M:%S"), "token": (r.token[:4] + "…") if r.token else "—",
+             "result": r.result, "device": r.device.device_label if r.device else "—",
+             "source": Redemption.SOURCE_LABELS.get(r.source, r.source)}
+            for r in qs.select_related("device").order_by("-created_at", "-id")[:recent]]
+    per_dev = dict(qs.filter(result="OK").values("device_id").annotate(n=Count("id")).values_list("device_id", "n"))
+    devs = [d for d in shop.devices.order_by("id") if not d.revoked or per_dev.get(d.id)]
+    now = timezone.now()
+    return {"shop": me, "hourly": _hourly(qs.filter(result="OK"), s), "recent": last,
+            "devices": [{"label": d.device_label, "revoked": d.revoked, "ok": per_dev.get(d.id, 0),
+                         "online": not d.revoked and now - d.last_seen_at < ONLINE_WINDOW,
+                         "last_seen": timezone.localtime(d.last_seen_at).strftime("%H:%M")}
+                        for d in devs],
+            "clock": clock()}
+
+
+def settlement_rows():
+    """Quantity delivered per shop / point (OK scans). No money: Finance prices it from these counts."""
+    return [{"shop_code": r["code"], "shop_name": r["name"], "zone": r["zone"], "kind": kind, "qty": r["ok"],
+             "target_qty": r["target"] or None, "pct": r["pct"], "last_at": r["last_at"]}
+            for kind in (Shop.FOOD, Shop.WATER_POINT) for r in shop_rows(kind)]

@@ -1,10 +1,15 @@
 from django.conf import settings
+from django.utils import timezone
 
 from shop.models import EventSetting
-from shop.services.stats import clock
 
 # bump when scanner.js / scan-worker.js change, so phones do not keep a cached old scanner
 SCAN_V = "3"
+
+
+def clock():
+    t = timezone.localtime()
+    return {"hm": f"{t:%H:%M}", "iso": t.isoformat()}
 
 
 def shop_context(request):

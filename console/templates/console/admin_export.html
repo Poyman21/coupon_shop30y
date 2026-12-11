@@ -1,0 +1,15 @@
+{% extends "console/base.html" %}
+{% block pageclass %}narrow{% endblock %}
+{% block content %}
+<h1>Export ข้อมูลดิบ (Admin เท่านั้น)</h1>
+<p class="muted">ทุกไฟล์มีแค่ token / short code / รหัสร้าน — ไม่มีข้อมูลพนักงาน · ทุกการ export ลง Audit log</p>
+<div class="card"><table class="tbl">
+  <tr><td>token คูปอง (อาหาร + น้ำดื่ม, คอลัมน์ kind) + สถานะ</td><td><a class="btn btn-sm" href="/console/export/coupons.csv">CSV</a></td></tr>
+  <tr><td>รายการสแกน QR คูปองอาหาร (เวลา · ร้าน · รหัสคูปอง)</td><td><a class="btn btn-sm" href="/console/export/food_scans.csv">ส่งมอบสำเร็จ</a> <a class="btn btn-sm" href="/console/export/food_scans.csv?all=1">ทุกการสแกน</a></td></tr>
+  <tr><td>รายการสแกน QR คูปองน้ำ (เวลา · จุด · รหัสคูปอง)</td><td><a class="btn btn-sm" href="/console/export/water_scans.csv">แจกสำเร็จ</a> <a class="btn btn-sm" href="/console/export/water_scans.csv?all=1">ทุกการสแกน</a></td></tr>
+  <tr><td>ประวัติการใช้สิทธิ์ (redemption)</td><td><a class="btn btn-sm" href="/console/export/redemptions.csv">CSV</a></td></tr>
+  <tr><td>Settlement (จำนวนชุด / ขวด รายร้าน รายจุด)</td><td><a class="btn btn-sm" href="/console/export/settlement.csv">CSV</a></td></tr>
+  <tr><td>Audit log</td><td><a class="btn btn-sm" href="/console/export/audit.csv">CSV</a></td></tr>
+</table></div>
+<p class="small muted" style="margin-top:12px">รายงานรายร้าน / รายจุด สำหรับ Staff อยู่ที่ <a href="/staff/reports/">รายงาน</a></p>
+{% endblock %}

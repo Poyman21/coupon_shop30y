@@ -1,0 +1,23 @@
+{% extends "console/base.html" %}
+{% block pageclass %}narrow{% endblock %}
+{% block content %}
+<h1>Export รายงาน</h1>
+<p class="muted">นับเฉพาะการสแกนที่ส่งมอบสำเร็จ (สแกนซ้ำ / ไม่ผ่าน ไม่นับ) · ไม่มีข้อมูลบุคคล</p>
+<div class="card tint" style="margin-bottom:16px"><b>ในไฟล์มีอะไร</b>
+  <ul class="small" style="margin:6px 0 0 18px;padding:0">
+    <li><b>สรุปทุกร้าน</b> — รหัส · ชื่อ · โซน · เป้า · ส่งมอบ · % · เครื่องที่สแกน · เครื่องเข้าระบบอยู่ · ออนไลน์ · สแกนแรก · สแกนล่าสุด + แถวรวม</li>
+    <li><b>รายละเอียดรายร้าน</b> — ยอดส่งมอบแยกรายชั่วโมง และแยกรายเครื่อง (เครื่องไหนสแกนไปกี่ชุด เวลาแรก–ล่าสุด)</li>
+    <li><b>PDF</b> = หน้าสรุป แล้วตามด้วยรายละเอียดทีละร้าน · <b>Excel</b> = 3 sheet: สรุป · รายชั่วโมง · รายเครื่อง (กรอง/เรียงได้)</li>
+  </ul></div>
+<div class="card" style="margin-bottom:16px"><h2>ร้านอาหารทั้งหมด</h2>
+  <div class="row"><a class="btn btn-primary" href="/staff/reports/report.pdf">⬇ PDF</a><a class="btn btn-primary" href="/staff/reports/report.xlsx">⬇ Excel</a><a class="btn btn-sm" href="/staff/reports/report.csv" title="เฉพาะตารางสรุป">CSV</a></div></div>
+<div class="card" style="margin-bottom:16px"><h2>จุดแจกน้ำทั้งหมด</h2>
+  <div class="row"><a class="btn" href="/staff/reports/report.pdf?kind=WATER_POINT">⬇ PDF</a><a class="btn" href="/staff/reports/report.xlsx?kind=WATER_POINT">⬇ Excel</a><a class="btn btn-sm" href="/staff/reports/report.csv?kind=WATER_POINT">CSV</a></div></div>
+<form class="card" action="/staff/reports/report.pdf" style="margin-bottom:16px"><h2>รายร้าน / รายจุด</h2><div class="row"><select name="shop">{% for s in shops %}<option value="{{ s.code }}">{{ s.code }} {{ s.name }}</option>{% endfor %}</select>
+  <button class="btn">⬇ PDF</button><button class="btn" formaction="/staff/reports/report.xlsx">⬇ Excel</button></div></form>
+{% if role != 'CW' %}<div class="card"><h2>รายการที่สแกน QR</h2>
+  {% if role != 'CW' %}<p class="small muted">ทุกการสแกนคูปอง: เวลา · รหัสร้าน/จุด · ชื่อ · โซน · รหัสคูปอง · ผล · เครื่อง</p>
+  <div class="row" style="margin-bottom:8px"><b style="min-width:70px">อาหาร</b><a class="btn btn-primary" href="/settlement/scans.csv">⬇ ที่ส่งมอบสำเร็จ (CSV)</a><a class="btn" href="/settlement/scans.csv?all=1">⬇ ทุกการสแกน รวมที่ไม่ผ่าน</a></div>
+  <div class="row"><b style="min-width:70px">น้ำดื่ม</b><a class="btn" href="/settlement/scans.csv?kind=water">⬇ ที่แจกสำเร็จ (CSV)</a><a class="btn" href="/settlement/scans.csv?kind=water&amp;all=1">⬇ ทุกการสแกน รวมที่ไม่ผ่าน</a></div>
+  {% else %}<p class="small muted">รายการสแกนราย QR export ได้เฉพาะ Admin (มีรหัสคูปองรายใบ)</p>{% endif %}</div>{% endif %}
+{% endblock %}

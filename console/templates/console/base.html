@@ -6,7 +6,6 @@
 <title>{% block title %}Event Host{% endblock %} · {{ event.event_name }}</title>
 <link rel="stylesheet" href="{% static 'common/app.css' %}">
 <script src="{% static 'common/app.js' %}"></script>
-{% block head %}{% endblock %}
 </head>
 <body>
 <header class="topbar host">
@@ -14,18 +13,30 @@
   {% if user.is_authenticated %}
   <nav>
     <a href="/staff/" class="{% if nav == 'dash' %}on{% endif %}">Dashboard</a>
-    <a href="/staff/cards/" class="{% if nav == 'cards' %}on{% endif %}">การ์ดเข้าร้าน</a>
-    {% if user.is_superuser %}
-    <a href="/staff/import/" class="{% if nav == 'import' %}on{% endif %}">นำเข้า CSV</a>
+    <a href="/staff/shops/" class="{% if nav == 'monitor' %}on{% endif %}">Monitor</a>
+    {% if role != 'CW' %}<a href="/staff/backfill/" class="{% if nav == 'backfill' %}on{% endif %}">เก็บตกคูปอง</a>{% endif %}
+    {% if can_adjust %}<a href="/staff/allocate/" class="{% if nav == 'allocate' %}on{% endif %}">ตั้งค่าร้าน · เป้า</a>{% endif %}
+    <a href="/staff/reports/" class="{% if nav == 'reports' %}on{% endif %}">รายงาน</a>
+    {% if role != 'CW' %}<a href="/settlement/" class="{% if nav == 'settlement' %}on{% endif %}">สรุปยอดส่งมอบ</a>{% endif %}
+    {% if role == 'ADMIN' %}
     <span style="width:1px;background:rgba(255,255,255,.35);margin:4px 6px"></span>
-    <a href="/admin/">จัดการข้อมูล (Admin)</a>
+    <a href="/console/food/" class="{% if nav == 'food' %}on{% endif %}">อาหาร</a>
+    <a href="/console/water/" class="{% if nav == 'water' %}on{% endif %}">น้ำดื่ม</a>
+    <a href="/console/shops/" class="{% if nav == 'shops' %}on{% endif %}">ร้าน &amp; จุดแจก</a>
+    <a href="/console/users/" class="{% if nav == 'users' %}on{% endif %}">ผู้ใช้</a>
+    <a href="/console/settings/" class="{% if nav == 'settings' %}on{% endif %}">ตั้งค่า</a>
+    <a href="/console/export/" class="{% if nav == 'export' %}on{% endif %}">Export</a>
+    <a href="/console/test-scan/" class="{% if nav == 'test' %}on{% endif %}">ทดสอบสแกน</a>
+    <a href="/console/purge/" class="{% if nav == 'purge' %}on{% endif %}">ล้างข้อมูล</a>
+    <a href="/console/audit/" class="{% if nav == 'audit' %}on{% endif %}">Audit</a>
+    <a href="/admin/" title="Django admin: แก้ข้อมูลดิบ">ข้อมูลดิบ</a>
     {% endif %}
   </nav>
   {% endif %}
   <div class="who">
     <span class="clock-pill" id="clock-pill" title="เวลาปัจจุบัน">🕒 {{ clock.hm }}</span>
     {% if event.settled_at %}<span class="clock-pill" style="background:#7A1A12">ปิดยอดแล้ว</span>{% endif %}
-    {% if user.is_authenticated %}<span>{{ user.username }}</span>
+    {% if user.is_authenticated %}<span>{{ user.username }}{% if role_label %} · {{ role_label }}{% endif %}</span>
     <form method="post" action="/logout/" class="inline">{% csrf_token %}<button>ออก</button></form>
     {% else %}<a href="/login/">เข้าสู่ระบบ</a>{% endif %}
   </div>

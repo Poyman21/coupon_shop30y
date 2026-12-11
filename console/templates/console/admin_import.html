@@ -1,0 +1,25 @@
+{% extends "console/base.html" %}{% load humanize %}
+{% block content %}
+<div class="page-head"><div><h1>ตรวจไฟล์ · <span class="mono" style="font-size:1rem">{{ job.filename }}</span></h1><p>{{ job.kind }} · sha256 <span class="mono small">{{ job.sha256|slice:":20" }}…</span> · โดย {{ job.created_by }}</p></div>
+  <a class="btn" href="{{ back }}">← กลับ</a></div>
+{% if s.fatal %}<div class="alert bad"><b>ปฏิเสธไฟล์</b><ul style="margin:6px 0 0">{% for f in s.fatal %}<li>{{ f }}</li>{% endfor %}</ul></div>
+  {% if s.headers %}<p class="small muted">หัวคอลัมน์ในไฟล์: <span class="mono">{{ s.headers|join:", " }}</span></p>{% endif %}
+  {% if s.errors %}<table class="tbl"><tr><th>แถว</th><th>ปัญหา</th></tr>{% for e in s.errors %}<tr><td>{{ e.row }}</td><td>{{ e.reason }}</td></tr>{% endfor %}</table>{% endif %}
+{% else %}
+  <div class="alert ok">header ตรง spec{% if s.manifest_ok %} · checksum ตรง manifest{% endif %} · ไม่มีคอลัมน์ข้อมูลพนักงาน</div>
+  {% for w in s.warnings %}<div class="alert warn">{{ w }}</div>{% endfor %}
+  <div class="grid g5" style="margin-bottom:16px">
+    <div class="kpi"><div class="label">แถว</div><div class="value">{{ s.rows|intcomma }}</div></div>
+    <div class="kpi"><div class="label">ใหม่</div><div class="value" style="color:var(--ok)">{{ s.new|intcomma }}</div></div>
+    <div class="kpi"><div class="label">เปลี่ยนกติกา</div><div class="value" style="color:var(--info)">{{ s.changed|intcomma }}</div></div>
+    <div class="kpi"><div class="label">มีอยู่แล้ว (ข้าม)</div><div class="value">{{ s.same|intcomma }}</div></div>
+    <div class="kpi"><div class="label">มีในระบบแต่ไม่อยู่ในไฟล์</div><div class="value" style="color:var(--warn)">{{ s.missing|intcomma }}</div></div>
+  </div>
+  {% if preview %}<div class="card flat" style="margin-bottom:16px"><table class="tbl"><tr>{% for h in s.headers %}<th>{{ h }}</th>{% endfor %}</tr>
+    {% for r in preview %}<tr>{% for c in r %}<td class="mono tiny">{{ c }}</td>{% endfor %}</tr>{% endfor %}</table></div>{% endif %}
+  {% if job.status == 'DRY_RUN' %}<form method="post" class="card">{% csrf_token %}
+    {% if s.missing %}<label class="check" style="margin-bottom:12px"><input type="checkbox" name="void_missing" value="1" checked> ยกเลิก {{ s.missing|intcomma }} รายการของ batch นี้ที่ไม่อยู่ในไฟล์ใหม่ (เช่น ยกเลิกแล้วออกชุดใหม่)</label>{% endif %}
+    <div class="row"><button name="action" value="confirm" class="btn btn-primary btn-lg">ยืนยันนำเข้า</button><button name="action" value="cancel" class="btn">ยกเลิก</button></div></form>
+  {% else %}<p class="muted">สถานะ: {{ job.status }} {% if s.applied %}· เพิ่ม {{ s.applied.created|intcomma }} · ปรับ {{ s.applied.updated|intcomma }} · ยกเลิก {{ s.applied.voided|intcomma }}{% endif %}</p>{% endif %}
+{% endif %}
+{% endblock %}

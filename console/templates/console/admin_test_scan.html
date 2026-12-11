@@ -1,0 +1,12 @@
+{% extends "console/base.html" %}
+{% block pageclass %}narrow{% endblock %}
+{% block content %}
+<h1>ทดสอบสแกน (Admin)</h1><p class="muted">ตรวจว่า QR / short code จะได้ผลอะไรที่ร้าน/จุดที่เลือก — <b>ไม่ตัดสิทธิ์ ไม่บันทึก</b></p>
+<div class="card"><div class="grid g2"><div class="field"><label>ที่ร้าน / จุด</label><select id="shop"><optgroup label="ร้านอาหาร">{% for s in shops %}<option value="{{ s.code }}">{{ s.code }} {{ s.name }}</option>{% endfor %}</optgroup><optgroup label="จุดแจกน้ำ">{% for s in points %}<option value="{{ s.code }}">{{ s.code }} {{ s.name }}</option>{% endfor %}</optgroup></select></div>
+  <div class="field"><label>เนื้อหา QR หรือ short code</label><input type="text" id="content" class="mono" placeholder="WD30|F|… หรือ 7K29-QXMA"></div></div>
+  <button class="btn btn-primary" id="go">ตรวจ</button><div id="out" style="margin-top:14px"></div></div>
+{% endblock %}
+{% block scripts %}<script>
+document.getElementById('go').onclick=async()=>{const r=await App.api('/console/api/test-scan',{shop:document.getElementById('shop').value,content:document.getElementById('content').value});
+ document.getElementById('out').innerHTML=r.error?'<div class="alert bad">'+App.esc(r.error)+'</div>':'<div class="alert '+(r.ok?'ok':'bad')+'"><b>'+App.esc(r.result)+' · '+App.esc(r.title)+'</b><br>'+App.esc(r.detail||'')+(r.dots?'<br>'+r.dots:'')+'</div>';};
+</script>{% endblock %}

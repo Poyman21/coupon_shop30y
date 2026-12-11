@@ -1,0 +1,57 @@
+{% extends "console/base.html" %}{% load humanize %}
+{% block content %}
+<div class="page-head"><div><h1>ร้าน &amp; จุดแจก</h1><p>{{ rows|length }} แห่ง · เป้ารวมร้านอาหาร {{ total_target|intcomma }} ชุด · เข้าระบบด้วยรหัส 8 ตัว / QR ประจำร้าน ใช้กี่เครื่องก็ได้</p></div>
+  <div class="row">
+    <a class="btn" href="/console/map/">🗺 วางจุดบนแผนที่</a>
+    <a class="btn" href="/console/shops/links.csv">⬇ ลิงก์เข้าแอปทั้งหมด (CSV)</a>
+    <form method="post" action="/console/shops/rotate-all/" class="inline" onsubmit="return confirm('ออกรหัส + ลิงก์ใหม่ทุกร้าน/จุด? การ์ดและลิงก์เดิมจะใช้ไม่ได้ และทุกเครื่องที่ login อยู่หลุดทันที')">{% csrf_token %}<input type="hidden" name="confirm" value="1"><button class="btn btn-danger">ออกรหัส + ลิงก์ใหม่ทั้งหมด</button></form>
+  </div></div>
+<div class="alert info">ร้านและจุดแจกน้ำใช้ <b>แอปร้านค้า</b> ที่ <a href="{{ origin }}/" target="_blank" class="mono">{{ origin }}</a> · สแกน QR บนการ์ด (หรือเปิดลิงก์) = เข้าแอปของร้านตัวเองทันที · พิมพ์การ์ดซ้ำได้ตลอด รหัสไม่เปลี่ยน</div>
+<div class="grid g2" style="margin-bottom:16px">
+  <form method="post" class="card">{% csrf_token %}<h2>เพิ่มทีละแห่ง</h2>
+    <div class="grid g3"><div class="field"><label>รหัส</label><input type="text" name="code" placeholder="S076 / W06" required></div>
+      <div class="field"><label>ชื่อ</label><input type="text" name="name" required></div>
+      <div class="field"><label>โซน</label><input type="text" name="zone"></div></div>
+    <div class="grid g2"><div class="field"><label>ประเภท</label><select name="kind"><option value="FOOD">ร้านอาหาร</option><option value="WATER_POINT">จุดแจกน้ำ</option></select></div>
+      <div class="field"><label>เป้า (ชุด)</label><input type="number" name="target_qty" min="0"></div></div>
+    <button class="btn">เพิ่ม + ออกลิงก์</button></form>
+  <form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}<h2>Import CSV</h2>
+    <p class="small muted mono">{{ cols }}</p>
+    <div class="row"><input type="file" name="file" accept=".csv" required><button class="btn">นำเข้า</button></div>
+    <p class="tiny muted">รหัสร้านเดิม = อัปเดต · ร้านใหม่ได้ลิงก์อัตโนมัติตอนพิมพ์การ์ด / ดาวน์โหลดลิงก์</p></form>
+</div>
+<form id="qrf" method="get" action="/console/shops/cards.pdf" class="card tint" style="margin-bottom:16px">
+  <h2>🖨 พิมพ์ QR ร้านค้า (PDF)</h2>
+  <p class="small muted" style="margin-top:0">การ์ดมี QR เข้าแอปร้าน + รหัสสำรอง 8 ตัว · พิมพ์ซ้ำกี่ครั้งรหัสก็ไม่เปลี่ยน (ร้านที่ยังไม่มีลิงก์จะออกให้อัตโนมัติ) · หรือ <b>Copy link</b> ในตารางด้านล่างส่งทาง LINE / Teams — เปิดลิงก์แล้วเข้าแอปของจุดนั้นได้ทันที</p>
+  <div class="row">
+    <label class="small">รูปแบบ <select name="layout"><option value="4">4 ใบ / A4 (ตัดแจก)</option><option value="1">1 ใบ / A4 (ตัวใหญ่ ตั้งโต๊ะ)</option></select></label>
+    <button class="btn btn-primary" name="kind" value="FOOD">⬇ ร้านอาหารทั้งหมด</button>
+    <button class="btn" name="kind" value="WATER_POINT">⬇ จุดแจกน้ำทั้งหมด</button>
+    <button class="btn" name="kind" value="">⬇ ทั้งหมด</button>
+    <button class="btn" type="submit" id="qr-sel" formaction="/console/shops/cards.pdf" name="sel" value="1" disabled>⬇ เฉพาะที่เลือก (<span id="qr-n">0</span>)</button>
+    <button class="btn" type="button" id="copy-sel" disabled>📋 Copy ลิงก์ที่เลือก</button>
+  </div></form>
+<div class="subtabs"><a href="?" class="{% if not kind %}on{% endif %}">ทั้งหมด</a><a href="?kind=FOOD" class="{% if kind == 'FOOD' %}on{% endif %}">ร้านอาหาร</a><a href="?kind=WATER_POINT" class="{% if kind == 'WATER_POINT' %}on{% endif %}">จุดแจกน้ำ</a></div>
+<div class="card flat"><div class="tbl-wrap"><table class="tbl">
+  <tr><th><input type="checkbox" id="qr-all" title="เลือกทั้งหมด"></th><th>รหัส</th><th>ชื่อ</th><th>โซน</th><th>ประเภท</th><th class="num">เป้า</th><th class="num">ส่งมอบ</th><th>แผนที่</th><th>เครื่อง (ออนไลน์)</th><th>ลิงก์เข้าแอป</th><th>สถานะ</th></tr>
+  {% for r in rows %}<tr><td><input type="checkbox" class="qr-pick" form="qrf" name="code" value="{{ r.code }}"></td><td><a class="mono" href="/console/shops/{{ r.code }}/">{{ r.code }}</a></td><td>{{ r.name }}</td><td>{{ r.zone }}</td>
+    <td class="small">{% if r.obj.is_food %}ร้านอาหาร{% else %}จุดแจกน้ำ{% endif %}</td><td class="num">{{ r.target|default:"—" }}</td><td class="num">{{ r.ok|intcomma }}</td>
+    <td class="small">{% if r.map_x is not None %}<span class="badge ok">{{ r.map_label|default:"วางแล้ว" }}</span>{% else %}<span class="muted">—</span>{% endif %}</td><td>{{ r.devices }} ({{ r.online }})</td>
+    <td class="nowrap">{% if r.link %}<button type="button" class="btn btn-sm" data-copy="{{ r.link }}" data-name="{{ r.code }}" title="{{ r.link }}">📋 Copy link</button> <a class="btn btn-sm" href="{{ r.link }}" target="_blank" rel="noopener" title="เปิดแอปของ {{ r.code }}">↗</a> <span class="tiny muted">v{{ r.obj.access_code_version }}</span>{% else %}<form method="post" action="/console/shops/{{ r.code }}/" class="inline">{% csrf_token %}<button class="btn btn-sm" name="action" value="code">ออกลิงก์</button></form>{% endif %}</td>
+    <td>{% if r.status == 'ACTIVE' %}<span class="badge ok">เปิด</span>{% else %}<span class="badge bad">ระงับ</span>{% endif %}</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}
+{% block scripts %}<script>
+(function(){const picks=[...document.querySelectorAll('.qr-pick')],btn=document.getElementById('qr-sel'),all=document.getElementById('qr-all'),cbtn=document.getElementById('copy-sel');
+ const upd=()=>{const n=picks.filter(c=>c.checked).length;document.getElementById('qr-n').textContent=n;btn.disabled=cbtn.disabled=!n;};
+ // one row's token link
+ document.querySelectorAll('[data-copy]').forEach(b=>b.addEventListener('click',()=>App.copy(b.dataset.copy,'คัดลอกลิงก์ '+b.dataset.name+' แล้ว')));
+ // ticked rows: "S001 ร้าน… — <link>" one per line, ready to paste into a chat
+ cbtn.addEventListener('click',()=>{const lines=picks.filter(c=>c.checked).map(c=>{const tr=c.closest('tr'),b=tr.querySelector('[data-copy]');
+   return b?(b.dataset.name+' '+tr.children[2].textContent.trim()+' — '+b.dataset.copy):null;}).filter(Boolean);
+   if(lines.length)App.copy(lines.join('\n'),'คัดลอก '+lines.length+' ลิงก์แล้ว');else App.toast('แถวที่เลือกยังไม่มีลิงก์');});
+ picks.forEach(c=>c.addEventListener('change',upd));all.addEventListener('change',()=>{picks.forEach(c=>c.checked=all.checked);upd();});
+ // "ทั้งหมด" buttons ignore the ticks; only "เฉพาะที่เลือก" sends them
+ document.querySelectorAll('#qrf button[name=kind]').forEach(b=>b.addEventListener('click',()=>{picks.forEach(c=>c.disabled=true);setTimeout(()=>picks.forEach(c=>c.disabled=false),300);}));
+})();
+</script>{% endblock %}

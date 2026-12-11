@@ -37,7 +37,7 @@ class ShopAdmin(admin.ModelAdmin):
     def issue_codes(self, request, queryset):
         for s in queryset:
             access.issue_code(s)
-        messages.success(request, f"ออกรหัสใหม่ {queryset.count()} แห่ง · ดู QR ที่หน้า การ์ดเข้าร้าน")
+        messages.success(request, f"ออกรหัสใหม่ {queryset.count()} แห่ง · ดู QR ที่ /console/shops/")
 
 
 @admin.register(Coupon)

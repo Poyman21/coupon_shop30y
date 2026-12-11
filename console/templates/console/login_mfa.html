@@ -1,0 +1,8 @@
+{% extends "console/base.html" %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:40px auto">
+  <h1>ยืนยันตัวตน 2 ขั้น</h1><p class="muted">ใส่รหัส 6 หลักจากแอป authenticator ของ {{ u.username }}</p>
+  <form method="post">{% csrf_token %}<div class="field"><input type="text" name="code" inputmode="numeric" maxlength="6" autofocus autocomplete="one-time-code" style="font-size:1.6rem;text-align:center;letter-spacing:.3em"></div>
+  <button class="btn btn-primary" style="width:100%">ยืนยัน</button></form>
+</div>
+{% endblock %}

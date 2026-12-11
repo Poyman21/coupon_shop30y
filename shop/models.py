@@ -26,6 +26,8 @@ class EventSetting(models.Model):
     # alert when a shop / water point has not been heard from for this long while scanning is open (0 = off)
     offline_alert_min = models.PositiveSmallIntegerField(default=5)
     settled_at = models.DateTimeField(null=True, blank=True, help_text="ตั้งค่าแล้วจะล็อกการสแกน (ปิดยอด)")
+    settled_by = models.CharField(max_length=60, blank=True)
+    purged_at = models.DateTimeField(null=True, blank=True, help_text="ล้างข้อมูลหลังจบงานแล้ว")
 
     class Meta:
         verbose_name = verbose_name_plural = "ตั้งค่างาน"
@@ -44,7 +46,7 @@ class EventSetting(models.Model):
     def is_open(self, at=None):
         """(open, reason): inside the scan window and not settled yet."""
         at = at or timezone.now()
-        if self.settled_at:
+        if self.settled_at or self.purged_at:
             return False, "ปิดยอดแล้ว — ล็อกการสแกน"
         if at < self.scan_open_at:
             return False, f"ยังไม่เปิดสแกน (เปิด {timezone.localtime(self.scan_open_at):%d/%m %H:%M})"
@@ -92,6 +94,10 @@ class Shop(models.Model):
     login_salt = models.CharField(max_length=32, blank=True, editable=False)
     join_fails = models.PositiveSmallIntegerField(default=0, editable=False)
     join_locked_until = models.DateTimeField(null=True, blank=True, editable=False)
+    # position on the site map, as fractions (0..1) of the image's width / height
+    map_x = models.FloatField(null=True, blank=True)
+    map_y = models.FloatField(null=True, blank=True)
+    map_label = models.CharField(max_length=16, blank=True)
 
     class Meta:
         ordering = ["kind", "code"]
@@ -124,8 +130,9 @@ class ShopDevice(models.Model):
 class Redemption(models.Model):
     FOOD, WATER = "FOOD", "WATER"
     # APP = scanned online · QUEUE = scanned offline, sent later from the phone's queue
-    APP, QUEUE = "APP", "QUEUE"
-    SOURCE_LABELS = {APP: "สแกนออนไลน์", QUEUE: "คิวออฟไลน์"}
+    # BACKFILL = paper coupon a shop kept, entered later by Admin / Staff-WD
+    APP, QUEUE, BACKFILL = "APP", "QUEUE", "BACKFILL"
+    SOURCE_LABELS = {APP: "สแกนออนไลน์", QUEUE: "คิวออฟไลน์", BACKFILL: "เก็บตก"}
     kind = models.CharField(max_length=5)
     token = models.CharField(max_length=16, blank=True)
     shop = models.ForeignKey(Shop, on_delete=models.CASCADE, related_name="redemptions")

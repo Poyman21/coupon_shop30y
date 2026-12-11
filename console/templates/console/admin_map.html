@@ -1,0 +1,68 @@
+{% extends "console/base.html" %}{% load static %}
+{% block title %}วางจุดร้านบนแผนที่{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>วางจุดร้านบนแผนที่</h1>
+  <p>เลือกร้านทางขวา → คลิกบนแผนที่เพื่อวาง (ระบบเลือกร้านถัดไปที่ยังไม่วางให้อัตโนมัติ) · ลากหมุดเพื่อย้าย · ใส่ Label สั้น ๆ ที่จะโชว์บนแผนที่ · บันทึกทันที</p></div>
+  <div class="row"><a class="btn" href="/staff/map/">ดูแผนที่ Monitor →</a></div></div>
+<div class="grid g-2-1">
+  <div class="card" style="padding:12px">
+    <div class="row between" style="margin-bottom:10px"><div class="small" id="hint">เลือกร้านก่อน</div>
+      <label class="check small"><input type="checkbox" id="o-lab" checked> แสดง Label</label></div>
+    {% if not has_map %}<div class="alert warn">ยังไม่มีรูปแผนที่ — อัปโหลดรูปพื้นที่งาน (เช่น ภาพถ่ายดาวเทียม / ผังงาน) ด้านล่างก่อน แล้วค่อยวางร้าน</div>{% endif %}
+    <div id="map"></div>
+    <details style="margin-top:12px" {% if not has_map %}open{% endif %}><summary class="small">{% if has_map %}เปลี่ยนรูปแผนที่{% else %}อัปโหลดรูปแผนที่{% endif %}</summary>
+      <form method="post" enctype="multipart/form-data" class="row" style="margin-top:8px">{% csrf_token %}
+        <input type="file" name="image" accept="image/png,image/jpeg" required><button class="btn btn-sm">Upload</button></form>
+      {% if has_map %}<form method="post" style="margin-top:8px" onsubmit="return confirm('ลบรูปแผนที่? ตำแหน่งร้านยังอยู่')">{% csrf_token %}<button class="btn btn-sm" name="action" value="reset_image">ลบรูปแผนที่</button></form>{% endif %}
+      <p class="tiny muted">PNG / JPG ไม่เกิน 15 MB · ตำแหน่งเก็บเป็นสัดส่วนของรูป ถ้ารูปใหม่เป็นมุม/ขอบเขตเดิม หมุดจะอยู่ที่เดิม · รูปเก็บในฐานข้อมูล แสดงเฉพาะผู้ที่ login</p>
+    </details>
+  </div>
+  <div class="card" style="padding:12px">
+    <div class="row between"><h2 style="margin:0">ร้าน &amp; จุดแจก</h2><span class="small muted" id="count"></span></div>
+    <div class="row" style="margin:8px 0;gap:6px"><input type="search" id="q" placeholder="ค้นหา" style="flex:1">
+      <select id="f"><option value="">ทั้งหมด</option><option value="un">ยังไม่วาง</option><option value="FOOD">ร้านอาหาร</option><option value="WATER_POINT">จุดแจกน้ำ</option></select></div>
+    <div class="map-list" id="list"></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'common/sitemap.js' %}"></script><script>
+(function(){
+const $=(id)=>document.getElementById(id);
+const shops={{ shops_json|safe }};
+let sel=null;
+const byCode=Object.fromEntries(shops.map(s=>[s.code,s]));
+async function save(body){const r=await App.api('/console/api/map',body);if(r.error){App.toast('บันทึกไม่ได้: '+r.error);return null;}return r;}
+const map=SiteMap.create($('map'),{src:'{{ map_src|escapejs }}',w:{{ map_w }},h:{{ map_h }},editable:{{ has_map|yesno:'true,false' }},
+  onPick:(code)=>select(code),
+  onPlace:async(x,y)=>{if(!sel){App.toast('เลือกร้านทางขวาก่อน');return;}const s=byCode[sel];const first=s.x==null;
+    s.x=x;s.y=y;draw();const r=await save({code:s.code,x,y});if(!r)return;App.toast(s.code+(first?' วางแล้ว':' ย้ายแล้ว'));
+    if(first){const nx=shops.find(t=>t.x==null&&t.kind===s.kind)||shops.find(t=>t.x==null);select(nx?nx.code:null);}else list();},
+  onMove:async(code,x,y)=>{const s=byCode[code];s.x=x;s.y=y;if(await save({code,x,y}))App.toast(code+' ย้ายแล้ว');}});
+function draw(){map.render(shops.map(s=>({code:s.code,kind:s.kind,x:s.x,y:s.y,label:s.label||s.code,
+  title:'<b>'+App.esc(s.code+' · '+s.name)+'</b><br>ลากเพื่อย้าย'})),{heat:false,labels:$('o-lab').checked,selected:sel});}
+function select(code){sel=code;const s=code&&byCode[code];
+  $('hint').innerHTML=s?('กำลังวาง <b>'+App.esc(s.code+' '+s.name)+'</b> — '+(s.x==null?'คลิกบนแผนที่ตรงตำแหน่งร้าน':'คลิกที่ใหม่ หรือลากหมุดเพื่อย้าย')):'วางครบทุกร้านแล้ว 🎉 — คลิกร้านในรายการเพื่อแก้';
+  draw();list();
+  const row=document.querySelector('.map-list .it.sel');if(row)row.scrollIntoView({block:'nearest'});}
+function list(){
+  const q=$('q').value.trim().toLowerCase(),f=$('f').value;
+  const rows=shops.filter(s=>(!q||(s.code+' '+s.name+' '+(s.label||'')).toLowerCase().includes(q))&&(!f||(f==='un'?s.x==null:s.kind===f)));
+  $('count').textContent='วางแล้ว '+shops.filter(s=>s.x!=null).length+' / '+shops.length;
+  $('list').innerHTML=rows.map(s=>'<div class="it'+(s.code===sel?' sel':'')+'" data-code="'+s.code+'">'+
+    '<span class="smap-dot'+(s.kind==='FOOD'?'':' water')+'" style="'+(s.kind==='FOOD'?'background:'+(s.x==null?'#ddd':'#C2570C'):(s.x==null?'background:#ddd':''))+'"></span>'+
+    '<div style="flex:1;min-width:0"><b class="mono small">'+s.code+'</b> <span class="small">'+App.esc(s.name)+'</span><div class="tiny muted">'+(s.x==null?'ยังไม่วาง':'วางแล้ว')+' · โซน '+App.esc(s.zone||'-')+'</div></div>'+
+    '<input type="text" maxlength="16" placeholder="Label" value="'+App.esc(s.label||'')+'" data-label="'+s.code+'">'+
+    (s.x!=null?'<button type="button" class="btn btn-sm" data-rm="'+s.code+'" title="เอาออกจากแผนที่">✕</button>':'')+'</div>').join('');
+}
+$('list').addEventListener('click',async(e)=>{
+  const rm=e.target.closest('[data-rm]');
+  if(rm){const s=byCode[rm.dataset.rm];if(!confirm('เอา '+s.code+' ออกจากแผนที่?'))return;if(await save({code:s.code,remove:true})){s.x=s.y=null;select(s.code);}return;}
+  if(e.target.matches('input'))return;
+  const it=e.target.closest('.it');if(it)select(it.dataset.code);});
+$('list').addEventListener('change',async(e)=>{const c=e.target.dataset.label;if(!c)return;const r=await save({code:c,label:e.target.value});
+  if(r){byCode[c].label=r.label;App.toast(c+' label: '+(r.label||'(ใช้รหัส)'));draw();}});
+['q','f'].forEach(id=>$(id).addEventListener('input',list));
+$('o-lab').addEventListener('input',draw);
+const first=shops.find(s=>s.x==null);select(first?first.code:null);
+})();
+</script>{% endblock %}

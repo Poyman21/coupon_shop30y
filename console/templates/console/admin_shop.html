@@ -1,0 +1,32 @@
+{% extends "console/base.html" %}{% load humanize %}
+{% block content %}
+<div class="page-head"><div><h1>{{ sh.code }} · {{ sh.name }}</h1><p>โซน {{ sh.zone|default:"-" }} · {% if sh.is_food %}ร้านอาหาร{% else %}จุดแจกน้ำ{% endif %} · ยอด {{ d.shop.ok|intcomma }}{% if d.shop.target %} / {{ d.shop.target }}{% endif %}</p></div>
+  <div class="row"><a class="btn" href="/staff/shop/{{ sh.code }}/">ดูรายละเอียดสด</a><a class="btn" href="/console/shops/">← ทั้งหมด</a></div></div>
+<div class="grid g3">
+  <form method="post" class="card">{% csrf_token %}<input type="hidden" name="action" value="edit"><h2>ข้อมูลร้าน</h2>
+    <div class="field"><label>ชื่อ</label><input type="text" name="name" value="{{ sh.name }}"></div>
+    <div class="field"><label>โซน</label><input type="text" name="zone" value="{{ sh.zone }}"></div>
+    <div class="grid g2"><div class="field"><label>เป้า</label><input type="number" name="target_qty" value="{{ sh.target_qty|default:'' }}"></div>
+    <div class="field"><label>Label บนแผนที่ (สั้น ๆ)</label><input type="text" name="map_label" maxlength="16" value="{{ sh.map_label }}" placeholder="{{ sh.code }}"></div></div>
+    <button class="btn">บันทึก</button></form>
+  <div class="card"><h2>ลิงก์เข้าแอปร้าน</h2>
+    {% if link %}
+      <div style="max-width:190px;margin:0 auto 8px">{{ qr_svg|safe }}</div>
+      <p class="small center" style="margin:0 0 6px">สแกน QR นี้ด้วยมือถือร้าน = เข้าแอป {{ sh.code }} ทันที</p>
+      <div class="row" style="gap:6px;margin-bottom:8px"><input type="text" id="link" value="{{ link }}" readonly class="mono" style="flex:1;font-size:.75rem">
+        <button type="button" class="btn btn-sm" onclick="App.copy(document.getElementById('link').value,'คัดลอกลิงก์แล้ว')">📋 Copy link</button>
+        <a class="btn btn-sm" href="{{ link }}" target="_blank">เปิด ↗</a></div>
+      <p class="small muted" style="margin:0 0 10px">สแกนไม่ได้: เปิด <span class="mono">{{ manual_url }}</span> กรอก <b class="mono">{{ sh.code }} · {{ code }}</b></p>
+      <div class="row" style="gap:6px;margin-bottom:10px"><a class="btn btn-sm" href="/console/shops/cards.pdf?code={{ sh.code }}&layout=1">⬇ QR ร้านนี้ PDF (A4 ใหญ่)</a><a class="btn btn-sm" href="/console/shops/cards.pdf?code={{ sh.code }}&layout=4">⬇ การ์ดเล็ก</a></div>
+    {% else %}<p class="muted">ยังไม่ได้ออกลิงก์</p>{% endif %}
+    <p class="tiny muted">v{{ sh.access_code_version }} · กรอกรหัสผิด {{ sh.join_fails }}/10{% if sh.join_locked_until %} · ล็อกถึง {{ sh.join_locked_until|date:"H:i" }}{% endif %} · ลิงก์เป็นความลับเท่ารหัส — ส่งให้เฉพาะร้านนั้น</p>
+    <form method="post" onsubmit="return confirm('เปลี่ยนรหัส + ลิงก์? ลิงก์/การ์ดเดิมใช้ไม่ได้ และทุกเครื่องของร้านนี้หลุดทันที')">{% csrf_token %}<input type="hidden" name="action" value="code"><button class="btn btn-primary">{% if link %}เปลี่ยนรหัส + ลิงก์ใหม่{% else %}ออกลิงก์{% endif %}</button></form>
+    <form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="action" value="status"><button class="btn {% if sh.status == 'ACTIVE' %}btn-danger{% endif %}">{% if sh.status == 'ACTIVE' %}ระงับร้าน{% else %}เปิดใช้งานอีกครั้ง{% endif %}</button></form></div>
+  <div class="card"><h2>เครื่องที่ login</h2>
+    <table class="tbl"><tr><th>เครื่อง</th><th>เห็นล่าสุด</th><th></th></tr>
+    {% for dv in devices %}<tr><td>{{ dv.device_label }}</td><td class="small">{{ dv.last_seen_at|date:"H:i" }}</td>
+      <td>{% if dv.revoked or dv.access_code_version != sh.access_code_version %}<span class="badge">หลุดแล้ว</span>{% else %}<form method="post" class="inline">{% csrf_token %}<input type="hidden" name="action" value="revoke"><input type="hidden" name="device" value="{{ dv.id }}"><button class="btn btn-sm btn-danger">ตัดออก</button></form>{% endif %}</td></tr>
+    {% empty %}<tr><td colspan="3" class="muted">ยังไม่มี</td></tr>{% endfor %}</table>
+    <p class="tiny muted">ไม่เก็บ IP / หมายเลขเครื่อง / ชื่อคน</p></div>
+</div>
+{% endblock %}

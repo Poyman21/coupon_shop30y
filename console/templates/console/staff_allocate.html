@@ -1,0 +1,58 @@
+{% extends "console/base.html" %}{% load humanize %}
+{% block content %}
+<div class="page-head"><div><h1>ตั้งค่าร้าน · เป้าส่งมอบ</h1>
+  <p>เป้าของแต่ละร้านตั้งแยกกันอิสระ (ไม่ต้องย้ายจากร้านอื่น ยอดรวมเปลี่ยนตามได้) · กดบันทึกครั้งเดียวทั้งหน้า · ทุกการเปลี่ยนลง Audit log</p></div>
+  {% if is_admin %}<div class="subtabs" style="margin:0"><a href="?" class="{% if kind == 'FOOD' %}on{% endif %}">ร้านอาหาร</a><a href="?kind=WATER_POINT" class="{% if kind == 'WATER_POINT' %}on{% endif %}">จุดแจกน้ำ</a></div>{% endif %}</div>
+<form method="post" id="f">{% csrf_token %}
+<div class="card" style="margin-bottom:14px"><div class="row between">
+  <div class="row">
+    <input type="search" id="q" placeholder="ค้นหารหัส / ชื่อ">
+    <select id="zf"><option value="">ทุกโซน</option>{% for z in zones %}<option>{{ z }}</option>{% endfor %}</select>
+    {% if kind == 'FOOD' %}<span class="row" style="gap:6px"><input type="number" id="bulk" min="0" placeholder="เป้า" style="width:90px">
+      <button type="button" class="btn btn-sm" id="bulk-go" title="ใส่ค่าเดียวกันให้ทุกร้านที่แสดงอยู่ (ตามตัวกรอง)">ใส่ให้ทุกร้านที่แสดง</button></span>{% endif %}
+  </div>
+  <div class="row">
+    {% if kind == 'FOOD' %}<span class="small">เป้ารวม <b class="num" id="sum">{{ total|intcomma }}</b> ชุด · คูปองที่ออก <b class="num">{{ coupons|intcomma }}</b> <span id="sum-warn" class="badge warn hidden">เป้ารวมเกินจำนวนคูปอง</span></span>{% endif %}
+    <span class="small muted" id="dirty"></span>
+    <button class="btn btn-primary">บันทึกทั้งหมด</button></div>
+</div></div>
+<div class="card flat"><div class="tbl-wrap"><table class="tbl" id="tbl">
+  <tr><th>รหัส</th><th>ชื่อ</th><th>โซน</th><th>Label แผนที่</th>{% if kind == 'FOOD' %}<th class="num">เป้า (ชุด)</th><th class="num">ส่งมอบแล้ว</th><th class="num">%</th>{% else %}<th class="num">ขวด</th>{% endif %}</tr>
+  {% for sh, r in shops %}<tr data-q="{{ sh.code|lower }} {{ sh.name|lower }}" data-z="{{ sh.zone }}">
+    <td><a class="mono" href="/staff/shop/{{ sh.code }}/">{{ sh.code }}</a></td>
+    {% if is_admin %}<td><input type="text" name="n_{{ sh.id }}" value="{{ sh.name }}" style="min-width:180px"></td>
+    <td><input type="text" name="z_{{ sh.id }}" value="{{ sh.zone }}" style="width:80px"></td>
+    <td><input type="text" name="l_{{ sh.id }}" value="{{ sh.map_label }}" maxlength="16" placeholder="{{ sh.code }}" style="width:110px"></td>
+    {% else %}<td>{{ sh.name }}</td><td>{{ sh.zone }}</td><td class="small">{{ sh.map_label|default:"—" }}</td>{% endif %}
+    {% if kind == 'FOOD' %}<td class="num"><input type="number" class="tgt" name="t_{{ sh.id }}" value="{{ sh.target_qty|default_if_none:'' }}" min="0" style="width:100px;text-align:right"></td>
+    <td class="num">{{ r.ok|default:0|intcomma }}</td><td class="num small">{{ r.pct|default_if_none:"—" }}</td>
+    {% else %}<td class="num">{{ r.ok|default:0|intcomma }}</td>{% endif %}</tr>{% endfor %}
+</table></div></div>
+<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="btn btn-primary">บันทึกทั้งหมด</button></div>
+</form>
+<div class="card" style="margin-top:16px"><h2>ประวัติการตั้งค่า (ล่าสุด 40)</h2><table class="tbl"><tr><th>เวลา</th><th>ผู้แก้</th><th>ร้าน</th><th>รายละเอียด</th></tr>
+  {% for h in history %}<tr><td class="small">{{ h.created_at|date:"d/m H:i" }}</td><td class="small">{{ h.actor }}</td><td class="mono small">{{ h.target }}</td><td class="small">{{ h.detail }}</td></tr>
+  {% empty %}<tr><td colspan="4" class="muted">ยังไม่มี</td></tr>{% endfor %}</table></div>
+{% endblock %}
+{% block scripts %}<script>
+(function(){
+  const f=document.getElementById('f'),rows=[...document.querySelectorAll('#tbl tr[data-q]')],coupons={{ coupons|default:0 }};
+  const init=new Map([...f.querySelectorAll('input[name]')].filter(i=>i.name!=='csrfmiddlewaretoken').map(i=>[i,i.value]));
+  function refresh(){
+    let n=0;init.forEach((v,i)=>{const ch=i.value!==v;i.style.background=ch?'#FEF3C7':'';if(ch)n++;});
+    document.getElementById('dirty').textContent=n?('แก้ '+n+' ช่อง ยังไม่บันทึก'):'';
+    const sum=document.getElementById('sum');if(sum){let t=0;f.querySelectorAll('.tgt').forEach(i=>t+=parseInt(i.value||0)||0);
+      sum.textContent=t.toLocaleString();document.getElementById('sum-warn').classList.toggle('hidden',!(coupons&&t>coupons));}
+    return n;}
+  function filter(){const q=document.getElementById('q').value.trim().toLowerCase(),z=document.getElementById('zf').value;
+    rows.forEach(r=>r.classList.toggle('hidden',!((!q||r.dataset.q.includes(q))&&(!z||r.dataset.z===z))));}
+  f.addEventListener('input',refresh);
+  ['q','zf'].forEach(id=>document.getElementById(id).addEventListener('input',filter));
+  const go=document.getElementById('bulk-go');
+  if(go)go.onclick=()=>{const v=document.getElementById('bulk').value;if(v===''||v<0)return App.toast('ใส่จำนวนก่อน');
+    rows.filter(r=>!r.classList.contains('hidden')).forEach(r=>{const i=r.querySelector('.tgt');if(i)i.value=v;});refresh();};
+  let saving=false;f.addEventListener('submit',()=>saving=true);
+  window.addEventListener('beforeunload',e=>{if(!saving&&refresh()){e.preventDefault();e.returnValue='';}});
+  refresh();
+})();
+</script>{% endblock %}

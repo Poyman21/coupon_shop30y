@@ -1,0 +1,15 @@
+{% extends "console/base.html" %}
+{% block pageclass %}narrow{% endblock %}
+{% block content %}
+<h1>ตั้งค่างาน</h1>
+<form method="post" class="card">{% csrf_token %}
+  <div class="field"><label>ชื่องาน</label><input type="text" name="event_name" value="{{ s.event_name }}"></div>
+  <div class="grid g2"><div class="field"><label>เปิดสแกน</label><input type="datetime-local" name="scan_open_at" value="{{ open }}"></div>
+    <div class="field"><label>ปิดสแกน</label><input type="datetime-local" name="scan_close_at" value="{{ close }}"></div></div>
+  <h3 style="margin-top:14px">แจ้งเตือนร้านขาดการติดต่อ</h3>
+  <div class="field" style="max-width:340px"><label>แจ้งเตือนเมื่อร้าน / จุดน้ำไม่ติดต่อ server เกิน (นาที · 0 = ปิด)</label><input type="number" name="offline_alert_min" value="{{ s.offline_alert_min }}" min="0" max="240">
+    <span class="help">แสดงเฉพาะช่วงเปิดสแกน บน Dashboard · Monitor · แผนที่ · ร้านที่ยังไม่มีเครื่องเข้าระบบแจ้งแยกหลังเปิดงานเกินเวลานี้</span></div>
+  <p class="small muted" style="margin-top:14px">สิทธิ์: Staff-WD ตั้งเป้าร้าน · ปิดยอด · export รายการสแกนราย QR ได้เสมอ · Staff-CW ดู Monitor + export รายงานเท่านั้น</p>
+  <div style="margin-top:16px"><button class="btn btn-primary">บันทึก</button></div>
+</form>
+{% endblock %}

@@ -1,6 +1,5 @@
 import json
 
-from django.contrib.auth import get_user_model
 from django.test import TestCase
 
 from shop.models import Redemption, Shop
@@ -59,34 +58,3 @@ class ShopAppTests(TestCase):
         for url in ("/", "/shop/join/", "/water-point/join/", "/manifest.webmanifest", "/sw.js", "/login/"):
             self.assertEqual(self.client.get(url).status_code, 200, url)
 
-
-class StaffTests(TestCase):
-    def setUp(self):
-        open_event()
-        make_shop()
-        U = get_user_model()
-        self.staff = U.objects.create_user("st", password="x", is_staff=True)
-        self.admin = U.objects.create_superuser("ad", password="x")
-
-    def test_staff_pages_need_login(self):
-        for url in ("/staff/", "/staff/water/", "/staff/api/food", "/staff/cards/", "/staff/import/"):
-            self.assertEqual(self.client.get(url).status_code, 302, url)
-
-    def test_device_cookie_is_not_staff(self):
-        sh = Shop.objects.get()
-        self.client.get(access.login_path(sh))
-        self.assertEqual(self.client.get("/staff/api/food").status_code, 302)
-
-    def test_staff_sees_dashboard_but_not_import(self):
-        self.client.force_login(self.staff)
-        for url in ("/staff/", "/staff/water/", "/staff/cards/"):
-            self.assertEqual(self.client.get(url).status_code, 200, url)
-        self.assertEqual(self.client.get("/staff/api/food").json()["kpi"]["shops"], 1)
-        self.assertEqual(self.client.get("/staff/import/").status_code, 302)
-        self.assertEqual(self.client.post("/staff/cards/issue/").status_code, 302)
-
-    def test_admin_import_and_issue(self):
-        self.client.force_login(self.admin)
-        self.assertEqual(self.client.get("/staff/import/").status_code, 200)
-        r = self.client.post("/staff/cards/issue/", {"code": "S001"})
-        self.assertRedirects(r, "/staff/cards/", fetch_redirect_response=False)

@@ -152,7 +152,7 @@
     opts = opts || {};
     const lost = rows.filter((r) => r.flags.includes("lost")).sort((a, b) => (b.contact_min || 0) - (a.contact_min || 0));
     const nodev = rows.filter((r) => r.flags.includes("no_device"));
-    const link = (r) => '<a class="mono" href="/admin/shop/shop/?q=' + encodeURIComponent(r.code) + '" title="' +
+    const link = (r) => '<a class="mono" href="/staff/shop/' + encodeURIComponent(r.code) + '/" title="' +
       App.esc(r.name + (r.contact_min != null ? " · ติดต่อล่าสุด " + r.contact_min + " นาทีก่อน" : "")) + '">' + App.esc(r.code) +
       (r.contact_min != null ? " <small>" + r.contact_min + "′</small>" : "") + "</a>";
     let html = "";

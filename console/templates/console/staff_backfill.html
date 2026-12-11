@@ -1,0 +1,33 @@
+{% extends "console/base.html" %}
+{% block title %}เก็บตกคูปอง{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>เก็บตกคูปอง</h1>
+  <p>คูปองกระดาษที่ร้าน / จุดน้ำเก็บไว้ แต่แอปบันทึกไม่ได้ (เน็ตล่ม · คิวในเครื่องหาย · มือถือเสีย) — กรอกเลขที่นี่เพื่อนับยอดให้ร้านนั้น
+  · กติกาเดียวกับการสแกน: ใบที่ถูกใช้แล้วที่ไหนก็ตาม = <b>ซ้ำ ไม่นับ</b> · ทุกครั้งลง Audit log และติดป้าย "เก็บตก" ในรายการสแกน</p></div></div>
+{% if settled %}<div class="alert bad">ปิดยอดแล้ว — เพิ่มยอดไม่ได้</div>{% endif %}
+<div class="grid g-2-1">
+<form method="post" class="card">{% csrf_token %}
+  <div class="grid g2">
+    <div class="field"><label>ร้าน / จุดแจกน้ำ</label><select name="shop" required><option value="">— เลือก —</option>
+      {% for p in places %}<option value="{{ p.code }}" {% if p.code == code %}selected{% endif %}>{{ p.code }} {{ p.name }}{% if not p.is_food %} (น้ำ){% endif %}</option>{% endfor %}</select></div>
+    <div class="field"><label>เวลาที่แจกโดยประมาณ ({{ open }}–{{ close }})</label><input type="time" name="hm" value="{{ hm }}" required></div>
+  </div>
+  <div class="field"><label>เลขคูปอง — บรรทัดละ 1 ใบ (กรอกเอง หรือใช้เครื่องอ่านบาร์โค้ด/QR ยิงต่อกันได้เลย)</label>
+    <textarea name="codes" rows="10" class="mono" style="width:100%;text-transform:uppercase" placeholder="7K29-QXMA&#10;M4TR-8VZC&#10;…" autocapitalize="characters" autocomplete="off" spellcheck="false">{{ codes }}</textarea>
+    <p class="tiny muted" style="margin:4px 0 0">รับได้ทั้งเลข 8 ตัว (มีหรือไม่มีขีด) และข้อความจาก QR · บรรทัดซ้ำถูกตัดออกให้ · ครั้งละไม่เกิน {{ max }} ใบ</p></div>
+  <div class="row"><button class="btn" name="action" value="preview" {% if settled %}disabled{% endif %}>ตรวจก่อน (ยังไม่บันทึก)</button>
+    {% if rows and not saved and n_ok %}<button class="btn btn-primary" name="action" value="save" onclick="return confirm('นับยอดให้ {{ shop.code }} {{ n_ok }} {{ unit }} เวลา {{ hm }}?')">✓ ยืนยันบันทึก {{ n_ok }} ใบ</button>{% endif %}</div>
+</form>
+<div class="card"><h2>ล่าสุด</h2>
+  {% for a in recent %}<div class="small" style="padding:4px 0;border-bottom:1px solid var(--line)"><b class="mono">{{ a.target }}</b> · {{ a.detail }}<div class="tiny muted">{{ a.actor }} · {{ a.created_at|date:"d/m H:i" }}</div></div>
+  {% empty %}<p class="small muted">ยังไม่มี</p>{% endfor %}</div>
+</div>
+{% if rows %}
+<div class="card flat" style="margin-top:16px">
+  <h2>{% if saved %}บันทึกแล้ว{% else %}ผลตรวจ (ยังไม่บันทึก){% endif %} · {{ shop.code }} {{ shop.name }} · เวลา {{ hm }}</h2>
+  <p><span class="badge ok">{% if saved %}นับแล้ว{% else %}จะนับ{% endif %} {{ n_ok }} {{ unit }}</span> <span class="badge {% if n_bad %}bad{% endif %}">ไม่นับ {{ n_bad }} ใบ</span></p>
+  <div class="tbl-wrap"><table class="tbl"><tr><th>#</th><th>ที่กรอก</th><th>รหัสคูปอง</th><th>ผล</th><th>รายละเอียด</th></tr>
+  {% for r in rows %}<tr><td class="small muted">{{ forloop.counter }}</td><td class="mono small">{{ r.input|truncatechars:24 }}</td><td class="mono">{{ r.short }}</td>
+    <td><span class="badge {% if r.ok %}ok{% else %}bad{% endif %}">{{ r.title }}</span></td><td class="small">{{ r.detail }}</td></tr>{% endfor %}</table></div></div>
+{% endif %}
+{% endblock %}

@@ -69,3 +69,19 @@ class RedeemTests(TestCase):
         self.shop.status = Shop.SUSPENDED
         self.shop.save()
         self.assertEqual(redeem.scan(qr(make_coupon()), self.shop)["result"], "SHOP_SUSPENDED")
+
+
+class DryRunTests(TestCase):
+    def setUp(self):
+        open_event()
+        self.shop, _ = make_shop()
+
+    def test_dry_scan_deducts_and_records_nothing(self):
+        c = make_coupon()
+        r = redeem.scan(qr(c), self.shop, dry=True)
+        self.assertEqual((r["result"], r["dry"], r["recorded"]), ("OK", True, False))
+        c.refresh_from_db()
+        self.assertEqual(c.uses_left, 1)
+        self.assertFalse(Redemption.objects.exists())
+        redeem.scan(qr(c), self.shop)
+        self.assertEqual(redeem.scan(qr(c), self.shop, dry=True)["result"], "DUPLICATE")

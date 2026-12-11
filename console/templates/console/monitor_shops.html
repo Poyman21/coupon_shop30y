@@ -1,0 +1,29 @@
+{% extends "console/base.html" %}
+{% block title %}Monitor ร้านอาหาร{% endblock %}
+{% block content %}
+{% with tab="shops" %}{% include "console/_dashtabs.html" %}{% endwith %}
+<div class="row" style="margin-bottom:12px">
+  <input type="search" id="q" placeholder="ค้นหารหัส / ชื่อร้าน">
+  <select id="zone"><option value="">ทุกโซน</option>{% for z in zones %}<option>{{ z }}</option>{% endfor %}</select>
+  <select id="flag"><option value="">ทุกสถานะ</option><option value="lost">📵 ขาดการติดต่อ</option><option value="no_device">⚪ ยังไม่พร้อม (ยังไม่เปิดแอป)</option><option value="not_started">🔴 ยังไม่เริ่ม</option><option value="idle">🟠 ไม่มีสแกนเกิน 30 นาที</option><option value="done">⚫ ครบเป้า</option><option value="over">⚠️ เกินเป้า</option><option value="dup">⚠️ สแกนซ้ำ &gt; 5%</option></select>
+  <span class="small muted" id="count"></span></div>
+<div class="card flat"><div class="tbl-wrap"><table class="tbl" id="tbl"></table></div></div>
+{% endblock %}
+{% block scripts %}<script>
+let data=[],sort={k:'pct',dir:1};
+const cols=[['code','รหัส'],['name','ร้าน'],['zone','โซน'],['ok','ยอด',1],['target','เป้า',1],['remaining','เหลือต้องมอบ',1],['pct','%',1],['dup','ซ้ำ',1],['last','สแกนล่าสุด'],['online','เครื่อง ออนไลน์/เข้าระบบ',1],['used','เครื่องที่สแกน',1],['flags','แจ้งเตือน']];
+function render(){
+  const q=document.getElementById('q').value.trim().toLowerCase(),z=document.getElementById('zone').value,f=document.getElementById('flag').value;
+  let rows=data.filter(r=>(!q||(r.code+' '+r.name).toLowerCase().includes(q))&&(!z||r.zone===z)&&(!f||r.flags.includes(f)));
+  rows.sort((a,b)=>{let x=a[sort.k],y=b[sort.k];if(x==null)x=-1;if(y==null)y=-1;return (x>y?1:x<y?-1:0)*sort.dir;});
+  document.getElementById('count').textContent=rows.length+' / '+data.length+' ร้าน';
+  document.getElementById('tbl').innerHTML='<tr>'+cols.map(c=>'<th class="sortable'+(c[2]?' num':'')+'" data-k="'+c[0]+'">'+c[1]+(sort.k===c[0]?(sort.dir>0?' ▲':' ▼'):'')+'</th>').join('')+'</tr>'+
+   rows.map(r=>'<tr><td><span class="smap-dot" title="'+App.esc(App.shopBand(r).label)+'" style="width:10px;height:10px;border-width:1px;background:'+App.rgba(App.shopBand(r).rgb)+'"></span> <a class="mono" href="/staff/shop/'+r.code+'/">'+r.code+'</a></td><td>'+App.esc(r.name)+'</td><td>'+App.esc(r.zone)+'</td><td class="num">'+App.n(r.ok)+'</td><td class="num">'+(r.target||'—')+'</td><td class="num"><b>'+(r.remaining==null?'—':App.n(r.remaining))+'</b></td>'+
+   '<td class="num"><div class="row" style="gap:6px;justify-content:flex-end"><div class="bar '+(r.flags.includes('done')||r.flags.includes('over')?'ok':'')+'" style="width:70px"><i style="width:'+Math.min(100,r.pct||0)+'%"></i></div>'+(r.pct==null?'—':r.pct)+'</div></td>'+
+   '<td class="num">'+r.dup+'</td><td class="small">'+(r.last||'—')+'</td><td class="num">'+r.online+'/'+r.devices+'</td><td class="num">'+r.used+'</td><td class="small">'+r.flag_labels.join(' ')+'</td></tr>').join('');
+  document.querySelectorAll('#tbl th').forEach(th=>th.onclick=()=>{sort.dir=sort.k===th.dataset.k?-sort.dir:1;sort.k=th.dataset.k;render();});
+}
+['q','zone','flag'].forEach(id=>document.getElementById(id).addEventListener('input',render));
+App.poll(async()=>{const d=await App.api('/staff/api/food');if(d.error)return;data=d.shops;render();App.contactAlert(document.getElementById('contact-alert'),d.shops,{minutes:{{ event.offline_alert_min }}});
+  document.getElementById('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลา '+d.clock.hm;},2500);
+</script>{% endblock %}

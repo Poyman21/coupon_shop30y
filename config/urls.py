@@ -1,8 +1,7 @@
 from django.contrib import admin
-from django.contrib.auth import views as auth_views
-from django.urls import path
+from django.urls import include, path
 
-from shop import views as v, views_staff as st
+from shop import views as v
 
 urlpatterns = [
     path("", v.landing),
@@ -33,15 +32,7 @@ urlpatterns = [
     path("water-point/api/scan", v.point_api_scan),
     path("water-point/api/demo", v.point_api_demo),
 
-    # staff
-    path("login/", auth_views.LoginView.as_view(template_name="shop/login.html", redirect_authenticated_user=True)),
-    path("logout/", auth_views.LogoutView.as_view()),
-    path("staff/", st.dashboard_food),
-    path("staff/water/", st.dashboard_water),
-    path("staff/api/food", st.api_food),
-    path("staff/api/water", st.api_water),
-    path("staff/cards/", st.cards),
-    path("staff/cards/issue/", st.issue),
-    path("staff/import/", st.import_csv),
+    # staff + admin console (login, /console/, /staff/, /settlement/)
+    path("", include("console.urls")),
     path("admin/", admin.site.urls),
 ]

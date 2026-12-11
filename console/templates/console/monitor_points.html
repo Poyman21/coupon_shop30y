@@ -1,0 +1,17 @@
+{% extends "console/base.html" %}
+{% block title %}Monitor จุดแจกน้ำ{% endblock %}
+{% block content %}
+{% with tab="points" %}{% include "console/_dashtabs.html" %}{% endwith %}
+<div class="card flat" style="margin-bottom:16px"><table class="tbl" id="tbl"></table></div>
+<div class="card"><h2>แจกน้ำต่อชั่วโมง (ขวด · รายจุด)</h2><div class="tbl-wrap"><table class="tbl" id="grid"></table></div></div>
+{% endblock %}
+{% block scripts %}<script>
+App.poll(async()=>{const d=await App.api('/staff/api/water');if(d.error)return;App.contactAlert(document.getElementById('contact-alert'),d.points,{minutes:{{ event.offline_alert_min }},unit:'จุด',place:'จุด'});
+  document.getElementById('tbl').innerHTML='<tr><th>จุด</th><th>ชื่อ</th><th class="num">แจกแล้ว (ขวด)</th><th class="num">สแกนซ้ำ</th><th class="num">ปฏิเสธอื่น</th><th>ล่าสุด</th><th class="num">เครื่อง ออนไลน์/เข้าระบบ</th><th class="num">เครื่องที่สแกน</th></tr>'+
+   d.points.map(p=>'<tr><td><a class="mono" href="/staff/shop/'+p.code+'/">'+p.code+'</a></td><td>'+App.esc(p.name)+'</td><td class="num"><b>'+App.n(p.ok)+'</b></td><td class="num">'+p.dup+'</td><td class="num">'+p.bad+'</td><td>'+(p.last||'—')+'</td><td class="num">'+p.online+'/'+p.devices+'</td><td class="num">'+p.used+'</td></tr>').join('');
+  const g=d.points_hourly;
+  document.getElementById('grid').innerHTML='<tr><th>จุด</th>'+g.hours.map(h=>'<th class="num">'+h+'</th>').join('')+'</tr>'+
+   d.points.map(p=>{const row=g.rows[p.code]||g.hours.map(()=>0);const mx=Math.max(1,...Object.values(g.rows).flat());
+    return '<tr><td class="mono">'+p.code+'</td>'+row.map(v=>'<td class="num" style="background:'+App.seq(v/mx)+';color:'+(v/mx>0.62?'#fff':'inherit')+'">'+(v||'')+'</td>').join('')+'</tr>';}).join('');
+  document.getElementById('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลา '+d.clock.hm;},2500);
+</script>{% endblock %}

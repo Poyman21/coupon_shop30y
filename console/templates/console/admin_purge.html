@@ -1,0 +1,16 @@
+{% extends "console/base.html" %}{% load humanize %}
+{% block pageclass %}narrow{% endblock %}
+{% block content %}
+<h1>ล้างข้อมูลหลังจบงาน (Host)</h1>
+<p class="muted">ลบคูปอง, ประวัติการสแกน, เครื่องที่ login, รหัสเข้าร้าน และปิดบัญชี Staff · ออกรายงานการลบ (PDF / JSON)</p>
+{% if not s.settled_at %}<div class="alert warn">ต้อง <a href="/settlement/">ปิดยอด</a> ก่อนจึงล้างข้อมูลได้</div>{% endif %}
+{% if s.purged_at %}<div class="alert ok">ล้างข้อมูลแล้วเมื่อ {{ s.purged_at|date:"d/m/Y H:i" }}</div>{% endif %}
+<div class="grid g5" style="margin-bottom:16px">{% for k, v in counts.items %}<div class="kpi"><div class="label">{{ k }}</div><div class="value">{{ v|intcomma }}</div></div>{% endfor %}</div>
+<form method="post" class="card">{% csrf_token %}
+  <div class="field"><label>พิมพ์ <b>ลบข้อมูล</b> เพื่อยืนยัน</label><input type="text" name="confirm" autocomplete="off"></div>
+  <button class="btn btn-danger solid" {% if not s.settled_at %}disabled{% endif %}>ล้างข้อมูล Host</button></form>
+<h2 style="margin-top:20px">รายงานการลบ</h2>
+<div class="card flat"><table class="tbl"><tr><th>#</th><th>เวลา</th><th>ผู้สั่ง</th><th>จำนวนแถวที่ลบ</th><th></th></tr>
+{% for r in reports %}<tr><td>{{ r.id }}</td><td>{{ r.created_at|date:"d/m H:i" }}</td><td>{{ r.actor }}</td><td class="small">{% for k, v in r.counts.items %}{{ k }} {{ v|intcomma }}{% if not forloop.last %} · {% endif %}{% endfor %}</td>
+<td class="nowrap"><a class="btn btn-sm" href="/console/purge/report/{{ r.id }}.pdf">PDF</a> <a class="btn btn-sm" href="/console/purge/report/{{ r.id }}.json">JSON</a></td></tr>{% empty %}<tr><td colspan="5" class="muted">ยังไม่มี</td></tr>{% endfor %}</table></div>
+{% endblock %}

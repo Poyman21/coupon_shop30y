@@ -1,0 +1,13 @@
+<div class="card">
+  <h2>อัปโหลด CSV คูปอง</h2>
+  <p class="small muted">ตรวจ header ตาม spec · แถวซ้ำ · type · วันที่ · checksum SHA-256 กับ manifest (ถ้าแนบ) → dry run → ยืนยัน · <b>ปฏิเสธไฟล์ที่มีคอลัมน์นอก spec</b> (employee_id, name, manager, department)</p>
+  <p class="small muted mono" style="margin-top:0">{{ cols }}</p>
+  <form method="post" action="/console/import/upload/" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="kind" value="{{ kind }}">
+    <div class="grid g2"><div class="field"><label>ไฟล์ CSV</label><input type="file" name="file" accept=".csv" required></div>
+    <div class="field"><label>manifest (.manifest.json · ไม่บังคับ)</label><input type="file" name="manifest" accept=".json"></div></div>
+    <button class="btn">ตรวจไฟล์ (dry run)</button></form>
+  {% if jobs %}<table class="tbl" style="margin-top:12px"><tr><th>เวลา</th><th>ไฟล์</th><th>ผล</th><th></th></tr>
+  {% for j in jobs %}<tr><td class="small nowrap">{{ j.created_at|date:"d/m H:i" }}</td><td class="mono tiny">{{ j.filename }}</td>
+    <td>{% if j.status == 'APPLIED' %}<span class="badge ok">นำเข้าแล้ว</span>{% elif j.status == 'REJECTED' %}<span class="badge bad">ปฏิเสธ</span>{% elif j.status == 'DRY_RUN' %}<span class="badge warn">รอยืนยัน</span>{% else %}<span class="badge">ยกเลิก</span>{% endif %}</td>
+    <td><a class="btn btn-sm" href="/console/import/{{ j.id }}/">ดู</a></td></tr>{% endfor %}</table>{% endif %}
+</div>

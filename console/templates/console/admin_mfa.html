@@ -1,0 +1,8 @@
+{% extends "console/base.html" %}
+{% block pageclass %}narrow{% endblock %}
+{% block content %}
+<div class="card" style="max-width:440px;margin:0 auto;text-align:center"><h1>เปิด authenticator</h1>
+  <p class="muted small">สแกนด้วย Google Authenticator / Microsoft Authenticator แล้วใส่รหัส 6 หลักเพื่อยืนยัน</p>
+  <div style="max-width:220px;margin:0 auto">{{ qr_svg|safe }}</div><p class="mono small">{{ secret }}</p>
+  <form method="post">{% csrf_token %}<div class="field"><input type="text" name="code" inputmode="numeric" maxlength="6" style="text-align:center;font-size:1.4rem;letter-spacing:.3em" required></div><button class="btn btn-primary">ยืนยันและเปิดใช้</button></form></div>
+{% endblock %}

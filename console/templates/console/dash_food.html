@@ -1,7 +1,7 @@
-{% extends "shop/base.html" %}
+{% extends "console/base.html" %}
 {% block title %}Dashboard อาหาร{% endblock %}
 {% block content %}
-{% with tab="food" %}{% include "shop/_dashtabs.html" %}{% endwith %}
+{% with tab="food" %}{% include "console/_dashtabs.html" %}{% endwith %}
 <div class="grid g6" style="margin-bottom:16px">
   <div class="kpi"><div class="label">ชุดที่ต้องมอบทั้งหมด</div><div class="value" id="k-total">—</div><div class="sub" id="k-total-sub"></div></div>
   <div class="kpi accent"><div class="label">มอบแล้ว (ชุด)</div><div class="value" id="k-del">—</div><div class="sub" id="k-del-sub"></div><div class="bar" style="margin-top:6px"><i id="k-bar" style="width:0"></i></div></div>
@@ -35,13 +35,13 @@ App.poll(async()=>{
   $('heat-legend').innerHTML=App.bandLegendHTML()+'<span>⚠️ เกินเป้า / ซ้ำ &gt;5%</span>';
   $('heat').innerHTML=d.shops.map(s=>{const b=App.shopBand(s);const dark=b.dark;
     const warn=s.flags.includes('over')||s.flags.includes('dup');
-    return '<a class="cell" href="/admin/shop/shop/?q='+s.code+'" title="'+App.esc(s.code+' '+s.name+' · '+s.ok+'/'+s.target+' · '+b.label+' · '+s.flag_labels.join(' '))+'" style="background:'+App.rgba(b.rgb)+';color:'+(dark?'#fff':'#1F1A17')+(b.border?';border-color:#CFC6BC':'')+'">'+
+    return '<a class="cell" href="/staff/shop/'+s.code+'/" title="'+App.esc(s.code+' '+s.name+' · '+s.ok+'/'+s.target+' · '+b.label+' · '+s.flag_labels.join(' '))+'" style="background:'+App.rgba(b.rgb)+';color:'+(dark?'#fff':'#1F1A17')+(b.border?';border-color:#CFC6BC':'')+'">'+
       '<b>'+s.code+(warn?' ⚠️':'')+'</b>'+App.remainText(s)+'</a>';}).join('');
   $('slow').innerHTML='<tr><th>ร้าน</th><th class="num">ยอด/เป้า</th><th class="num">%</th><th>ล่าสุด</th></tr>'+d.slowest.map(s=>
-    '<tr><td><a href="/admin/shop/shop/?q='+s.code+'">'+s.code+'</a> '+App.esc(s.name)+'</td><td class="num">'+s.ok+'/'+s.target+'</td><td class="num">'+s.pct+'</td><td class="small">'+(s.last||'—')+'</td></tr>').join('');
+    '<tr><td><a href="/staff/shop/'+s.code+'/">'+s.code+'</a> '+App.esc(s.name)+'</td><td class="num">'+s.ok+'/'+s.target+'</td><td class="num">'+s.pct+'</td><td class="small">'+(s.last||'—')+'</td></tr>').join('');
   App.barChart($('hourly'),d.hourly,{unit:'ชุด'});
   $('zones').innerHTML=d.zones.map(z=>'<div style="margin-bottom:10px"><div class="row between small"><b>โซน '+App.esc(z.zone)+'</b><span class="num">'+App.n(z.ok)+' / '+App.n(z.target)+' · '+z.pct+'%</span></div><div class="bar"><i style="width:'+Math.min(100,z.pct)+'%"></i></div></div>').join('');
-  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลางาน '+d.clock.hm+(d.settled?' · ปิดยอดแล้ว':'');
+  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลา '+d.clock.hm+(d.settled?' · ปิดยอดแล้ว':'');
   if(window.__setClock) window.__setClock(d.clock);
 },2000);
 </script>{% endblock %}

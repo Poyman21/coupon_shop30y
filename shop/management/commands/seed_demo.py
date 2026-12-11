@@ -71,4 +71,4 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(
             f"shops {Shop.objects.count()} · coupons {Coupon.objects.count()} · scan window {today} 00:00–23:59"))
         self.stdout.write("staff login: admin / admin123 (superuser) · staff01 / staff123")
-        self.stdout.write("shop login links: /staff/cards/")
+        self.stdout.write("shop login links + QR cards: /console/shops/")
