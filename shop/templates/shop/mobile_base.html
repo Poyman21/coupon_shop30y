@@ -1,0 +1,25 @@
+{% load static %}<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#C2570C"><meta name="csrf-cookie" content="{{ csrf_cookie_name }}">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="{% static 'common/icons/shopapp-192.png' %}">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="แอปร้านค้า">
+<title>{% block title %}{{ event.event_name }}{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'common/app.css' %}?v={{ scan_v }}">
+<script src="{% static 'common/app.js' %}"></script>
+{% block head %}{% endblock %}
+</head>
+<body class="{% block bodyclass %}mobile{% endblock %}">
+<span class="hidden">{% csrf_token %}</span>
+{% block body %}{% endblock %}
+{% block scripts %}{% endblock %}
+<script>
+// offline support: the app pages and the QR reader stay on the phone (needs a trusted HTTPS certificate)
+if ('serviceWorker' in navigator && /^\/(shop|water-point)\//.test(location.pathname)) {
+  navigator.serviceWorker.register('/sw.js', {scope: '/'}).then(() => document.documentElement.dataset.sw = 'ok')
+    .catch(e => { document.documentElement.dataset.sw = 'fail'; console.warn('service worker', e); });
+}
+</script>
+</body>
+</html>

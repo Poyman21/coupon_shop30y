@@ -1,0 +1,11 @@
+{% extends "shop/mobile_base.html" %}
+{% block title %}เข้าแอปร้านไม่ได้{% endblock %}
+{% block body %}
+<div class="m-app"><div class="m-head" style="background:#7A1A12"><div class="ev">{{ event.event_name }}</div><h1>เข้าแอปร้านไม่ได้</h1><div class="dev">แอปร้านค้า</div></div>
+<div class="m-body"><div class="m-card">
+  <div class="alert bad">{{ error }}</div>
+  <p>ขอการ์ดหรือลิงก์ใหม่จากผู้ดูแลระบบ หรือกรอกรหัสบนการ์ดล่าสุด</p>
+  <a class="m-btn" href="/shop/join/" style="margin-bottom:10px">กรอกรหัสร้านอาหาร</a>
+  <a class="m-btn" href="/water-point/join/" style="background:#0E7490;box-shadow:none">กรอกรหัสจุดแจกน้ำ</a>
+</div></div></div>
+{% endblock %}

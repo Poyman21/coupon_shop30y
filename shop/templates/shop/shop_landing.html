@@ -1,0 +1,13 @@
+{% extends "shop/mobile_base.html" %}
+{% block title %}แอปร้านค้า · {{ event.event_name }}{% endblock %}
+{% block body %}
+<div class="m-app"><div class="m-head"><div class="ev">{{ event.event_name }}</div><h1>แอปร้านค้า</h1><div class="dev">สำหรับร้านอาหารและจุดแจกน้ำ</div></div>
+<div class="m-body"><div class="m-card">
+  <h2 style="margin-top:0">เข้าแอปของร้าน</h2>
+  <p>สแกน <b>QR บนการ์ดเข้าร้าน</b> ด้วยกล้องมือถือ หรือเปิดลิงก์ที่ได้รับจากผู้ดูแล — เข้าแอปของร้านตัวเองได้ทันที ไม่ต้องกรอกอะไร</p>
+  <p class="small muted">สแกนไม่ได้? กรอกรหัสบนการ์ดเอง</p>
+  <a class="m-btn" href="/shop/join/" style="margin-bottom:10px">กรอกรหัสร้านอาหาร</a>
+  <a class="m-btn" href="/water-point/join/" style="background:#0E7490;box-shadow:none">กรอกรหัสจุดแจกน้ำ</a>
+  <p class="tiny muted" style="margin-top:14px">แอปนี้เห็นเฉพาะข้อมูลของร้าน/จุดตัวเอง · ไม่บันทึก IP หรือหมายเลขเครื่อง · เพิ่มลงหน้าจอหลักได้ (Add to Home Screen)</p>
+</div></div></div>
+{% endblock %}

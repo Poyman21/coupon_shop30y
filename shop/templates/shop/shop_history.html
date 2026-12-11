@@ -1,0 +1,8 @@
+{% extends "shop/mobile_base.html" %}
+{% block body %}
+<div class="m-app"><div class="m-head"{% if app.head %} style="background:{{ app.head }}"{% endif %}><div class="ev">{{ d.shop.code }} · {{ d.device }}</div><h1>ประวัติการสแกน</h1><div class="dev">{{ d.ok }} ผ่าน · {{ d.bad }} ไม่ผ่าน (ทุกเครื่องของ{{ app.place }})</div></div>
+<div class="m-body"><div class="m-card">
+{% for r in rows %}<div class="list-item">{% if r.result == 'OK' %}<div class="ico ok"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div>{% else %}<div class="ico bad"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 6v8" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="12" cy="18.5" r="1.8" fill="currentColor"/></svg></div>{% endif %}<div><b class="mono">{{ r.ref }}</b><div class="small muted">{{ r.label }} · {{ r.device }}</div></div><div class="muted small">{{ r.t }}</div></div>
+{% empty %}<p class="muted">ยังไม่มีการสแกน</p>{% endfor %}
+</div></div>{% include "shop/_shop_nav.html" with on="history" %}</div>
+{% endblock %}

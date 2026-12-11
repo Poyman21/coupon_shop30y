@@ -1,0 +1,47 @@
+{% extends "shop/base.html" %}
+{% block title %}Dashboard อาหาร{% endblock %}
+{% block content %}
+{% with tab="food" %}{% include "shop/_dashtabs.html" %}{% endwith %}
+<div class="grid g6" style="margin-bottom:16px">
+  <div class="kpi"><div class="label">ชุดที่ต้องมอบทั้งหมด</div><div class="value" id="k-total">—</div><div class="sub" id="k-total-sub"></div></div>
+  <div class="kpi accent"><div class="label">มอบแล้ว (ชุด)</div><div class="value" id="k-del">—</div><div class="sub" id="k-del-sub"></div><div class="bar" style="margin-top:6px"><i id="k-bar" style="width:0"></i></div></div>
+  <div class="kpi"><div class="label">ภาพรวม</div><div class="value" id="k-pct">—</div><div class="sub" id="k-target"></div></div>
+  <div class="kpi"><div class="label">ร้านที่ครบเป้า</div><div class="value" id="k-done">—</div><div class="sub">ร้าน</div></div>
+  <div class="kpi"><div class="label">ร้านที่ยังไม่เริ่ม</div><div class="value" id="k-ns">—</div><div class="sub">🔴 ยังไม่มีการสแกน</div></div>
+  <div class="kpi"><div class="label">สแกนซ้ำ (ไม่นับยอด)</div><div class="value" id="k-dup">—</div><div class="sub" id="k-dup-sub"></div></div>
+</div>
+<div class="grid g-2-1" style="margin-bottom:16px">
+  <div class="card"><div class="row between"><h2 style="margin:0">ร้านอาหาร · ชุดที่เหลือต้องมอบ</h2>
+    <div class="legend" id="heat-legend"></div></div>
+    <div class="heat" id="heat" style="margin-top:12px"></div></div>
+  <div class="card"><h2>Top 10 ร้านช้าที่สุด</h2><table class="tbl" id="slow"></table></div>
+</div>
+<div class="grid g-2-1">
+  <div class="card"><h2>มอบอาหารรายชั่วโมง</h2><div id="hourly"></div></div>
+  <div class="card"><h2>รายโซน</h2><div id="zones"></div></div>
+</div>
+{% endblock %}
+{% block scripts %}<script>
+const $=(id)=>document.getElementById(id);
+App.poll(async()=>{
+  const d=await App.api('/staff/api/food'); if(d.error) return; App.contactAlert(document.getElementById('contact-alert'),d.shops,{minutes:{{ event.offline_alert_min }}});
+  const k=d.kpi;
+  $('k-total').textContent=App.n(k.target_total); $('k-total-sub').textContent='เหลือต้องมอบ '+App.n(Math.max(0,k.target_total-k.delivered))+' ชุด · '+k.shops+' ร้าน';
+  $('k-del').textContent=App.n(k.delivered); $('k-del-sub').textContent='จากยอด '+App.n(k.total)+' ใบ';
+  $('k-bar').style.width=Math.min(100,k.pct)+'%'; $('k-pct').textContent=k.pct+'%';
+  $('k-target').textContent='เป้ารวม '+App.n(k.target_total)+' · ออนไลน์ '+k.online+' เครื่อง';
+  $('k-done').innerHTML=k.done+' <small>/ '+k.shops+'</small>'; $('k-ns').textContent=k.not_started;
+  $('k-dup').textContent=App.n(k.dup); $('k-dup-sub').textContent=k.dup_pct+'% ของการสแกน';
+  $('heat-legend').innerHTML=App.bandLegendHTML()+'<span>⚠️ เกินเป้า / ซ้ำ &gt;5%</span>';
+  $('heat').innerHTML=d.shops.map(s=>{const b=App.shopBand(s);const dark=b.dark;
+    const warn=s.flags.includes('over')||s.flags.includes('dup');
+    return '<a class="cell" href="/admin/shop/shop/?q='+s.code+'" title="'+App.esc(s.code+' '+s.name+' · '+s.ok+'/'+s.target+' · '+b.label+' · '+s.flag_labels.join(' '))+'" style="background:'+App.rgba(b.rgb)+';color:'+(dark?'#fff':'#1F1A17')+(b.border?';border-color:#CFC6BC':'')+'">'+
+      '<b>'+s.code+(warn?' ⚠️':'')+'</b>'+App.remainText(s)+'</a>';}).join('');
+  $('slow').innerHTML='<tr><th>ร้าน</th><th class="num">ยอด/เป้า</th><th class="num">%</th><th>ล่าสุด</th></tr>'+d.slowest.map(s=>
+    '<tr><td><a href="/admin/shop/shop/?q='+s.code+'">'+s.code+'</a> '+App.esc(s.name)+'</td><td class="num">'+s.ok+'/'+s.target+'</td><td class="num">'+s.pct+'</td><td class="small">'+(s.last||'—')+'</td></tr>').join('');
+  App.barChart($('hourly'),d.hourly,{unit:'ชุด'});
+  $('zones').innerHTML=d.zones.map(z=>'<div style="margin-bottom:10px"><div class="row between small"><b>โซน '+App.esc(z.zone)+'</b><span class="num">'+App.n(z.ok)+' / '+App.n(z.target)+' · '+z.pct+'%</span></div><div class="bar"><i style="width:'+Math.min(100,z.pct)+'%"></i></div></div>').join('');
+  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลางาน '+d.clock.hm+(d.settled?' · ปิดยอดแล้ว':'');
+  if(window.__setClock) window.__setClock(d.clock);
+},2000);
+</script>{% endblock %}

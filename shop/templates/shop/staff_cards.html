@@ -1,0 +1,47 @@
+{% extends "shop/base.html" %}{% load static %}
+{% block title %}การ์ดเข้าร้าน{% endblock %}
+{% block head %}<script src="{% static 'common/vendor/qrcode.js' %}"></script>
+<style>
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.jcard{background:#fff;border:1px dashed #CFC6BC;border-radius:12px;padding:14px;text-align:center;break-inside:avoid}
+.jcard .hd{background:#C2570C;color:#fff;border-radius:8px;padding:8px 10px;text-align:left}
+.jcard.wp .hd{background:#0E7490}
+.jcard .hd small{display:block;opacity:.85;font-size:.72rem}
+.jcard .qr svg{width:170px;height:170px;margin:10px auto 4px;display:block}
+.jcard .code{font-size:1.05rem;font-weight:700;letter-spacing:.04em}
+@media print{.topbar,.no-print,.alert{display:none!important}.page{padding:0}.cards{grid-template-columns:repeat(2,1fr)}}
+</style>{% endblock %}
+{% block content %}
+<div class="row between no-print" style="margin-bottom:14px;flex-wrap:wrap;gap:8px">
+  <div><h1 style="margin:0">การ์ดเข้าร้าน / จุดแจกน้ำ</h1>
+    <p class="small muted" style="margin:4px 0 0">สแกน QR → เข้าแอปของร้านทันที · สแกนไม่ได้ให้เปิด {{ origin }}/shop/join/ แล้วกรอกรหัส · เก็บเป็นความลับ</p></div>
+  <div class="row" style="gap:8px">
+    {% if user.is_superuser %}<form method="post" action="/staff/cards/issue/">{% csrf_token %}<button class="btn">ออกรหัสให้ร้านที่ยังไม่มี</button></form>{% endif %}
+    <button class="btn btn-primary" onclick="print()">พิมพ์</button>
+  </div>
+</div>
+<div class="cards">
+{% for r in rows %}
+  <div class="jcard{% if not r.shop.is_food %} wp{% endif %}">
+    <div class="hd"><small>{{ event.event_name }}</small><b>{% if r.shop.is_food %}การ์ดเข้าแอปร้านอาหาร{% else %}การ์ดเข้าแอปจุดแจกน้ำ{% endif %}</b></div>
+    <div class="small muted" style="margin-top:8px">{{ r.shop.code }} · โซน {{ r.shop.zone|default:"-" }}{% if r.shop.status != 'ACTIVE' %} · <b style="color:var(--bad)">ระงับ</b>{% endif %}</div>
+    <div style="font-weight:700;font-size:1.1rem">{{ r.shop.name }}</div>
+    {% if r.url %}
+      <div class="qr" data-url="{{ r.url }}"></div>
+      <div class="tiny muted">สแกน QR ด้วยกล้องมือถือ → เข้าแอปร้านได้ทันที</div>
+      <div class="code">กรอก {{ r.shop.code }} · {{ r.code }}</div>
+      <div class="no-print" style="margin-top:8px;display:flex;gap:6px;justify-content:center">
+        <button class="btn btn-sm" type="button" onclick="App.copy('{{ r.url|escapejs }}','คัดลอกลิงก์แล้ว')">คัดลอกลิงก์</button>
+        {% if user.is_superuser %}<form method="post" action="/staff/cards/issue/" onsubmit="return confirm('เปลี่ยนรหัส {{ r.shop.code }}? การ์ดเดิมและเครื่องที่เข้าอยู่จะใช้ไม่ได้')">{% csrf_token %}<input type="hidden" name="code" value="{{ r.shop.code }}"><button class="btn btn-sm">เปลี่ยนรหัส</button></form>{% endif %}
+      </div>
+    {% else %}
+      <p class="muted small" style="margin:40px 0">ยังไม่ได้ออกรหัส</p>
+    {% endif %}
+  </div>
+{% empty %}<p class="muted">ยังไม่มีร้าน — เพิ่มที่ <a href="/admin/shop/shop/">Admin</a> หรือ <a href="/staff/import/">นำเข้า CSV</a></p>
+{% endfor %}
+</div>
+{% endblock %}
+{% block scripts %}<script>
+document.querySelectorAll('.qr[data-url]').forEach(el=>{const q=qrcode(0,'M');q.addData(el.dataset.url);q.make();el.innerHTML=q.createSvgTag({cellSize:4,margin:0,scalable:true});});
+</script>{% endblock %}

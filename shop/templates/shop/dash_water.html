@@ -1,0 +1,35 @@
+{% extends "shop/base.html" %}
+{% block title %}Dashboard น้ำดื่ม{% endblock %}
+{% block content %}
+{% with tab="water" %}{% include "shop/_dashtabs.html" %}{% endwith %}
+<div class="grid g6" style="margin-bottom:16px">
+  <div class="kpi"><div class="label">ขวดที่ต้องแจกทั้งหมด</div><div class="value" id="k-total">—</div><div class="sub" id="k-total-sub"></div></div>
+  <div class="kpi accent"><div class="label">แจกน้ำแล้ว (ขวด)</div><div class="value" id="k-used">—</div><div class="sub" id="k-used-sub"></div><div class="bar" style="margin-top:6px"><i id="k-bar" style="width:0"></i></div></div>
+  <div class="kpi"><div class="label">คูปองน้ำคงเหลือ</div><div class="value" id="k-left">—</div><div class="sub">ใบที่ยังไม่ถูกสแกน</div></div>
+  <div class="kpi"><div class="label">สแกนซ้ำ (ไม่นับ)</div><div class="value" id="k-dup">—</div><div class="sub" id="k-dup-sub"></div></div>
+  <div class="kpi"><div class="label">ผิดประเภท / ไม่ถูกต้อง</div><div class="value" id="k-wrong">—</div><div class="sub">เช่น คูปองอาหารมาสแกนที่จุดน้ำ</div></div>
+  <div class="kpi"><div class="label">จุดแจกน้ำออนไลน์</div><div class="value" id="k-on">—</div><div class="sub" id="k-on-sub"></div></div>
+</div>
+<div class="grid g-2-1">
+  <div class="card"><h2>แจกน้ำรายชั่วโมง (ขวด)</h2><div id="hourly"></div></div>
+  <div class="card"><h2>ยอดแจกต่อจุดแจกน้ำ</h2><div id="points"></div></div>
+</div>
+<p class="small muted" style="margin-top:12px">คูปองน้ำกระดาษ 1 ใบ = 1 ขวด · แจกแบบสุ่ม — Host ไม่มีข้อมูลว่าคูปองใบไหนเป็นของใคร</p>
+{% endblock %}
+{% block scripts %}<script>
+const $=(id)=>document.getElementById(id);
+App.poll(async()=>{
+  const d=await App.api('/staff/api/water'); if(d.error) return; const k=d.kpi; App.contactAlert(document.getElementById('contact-alert'),d.points,{minutes:{{ event.offline_alert_min }},unit:'จุด',place:'จุด'});
+  $('k-total').textContent=App.n(k.coupons); $('k-total-sub').textContent='คูปองน้ำทั้งหมด · เหลือ '+App.n(k.left)+' ขวด';
+  $('k-used').innerHTML=App.n(k.used)+' <small>/ '+App.n(k.coupons)+'</small>'; $('k-used-sub').textContent=k.used_pct+'% ของคูปองน้ำทั้งหมด';
+  $('k-bar').style.width=Math.min(100,k.used_pct)+'%'; $('k-left').textContent=App.n(k.left);
+  $('k-dup').textContent=App.n(k.dup); $('k-dup-sub').textContent=k.dup_pct+'% ของการสแกน';
+  $('k-wrong').textContent=App.n(k.wrong);
+  $('k-on').innerHTML=k.points_on+' <small>/ '+k.points+' จุด</small>'; $('k-on-sub').textContent=k.online+' เครื่องออนไลน์';
+  App.barChart($('hourly'),d.hourly,{unit:'ขวด'});
+  const max=Math.max(1,...d.points.map(p=>p.ok));
+  $('points').innerHTML=d.points.map(p=>'<div style="margin-bottom:12px"><div class="row between small"><a href="/admin/shop/shop/?q='+p.code+'"><b>'+p.code+'</b> '+App.esc(p.name)+'</a><span class="num">'+App.n(p.ok)+' ขวด</span></div><div class="bar"><i style="width:'+(p.ok*100/max)+'%"></i></div><div class="tiny muted">ซ้ำ '+p.dup+' · ปฏิเสธอื่น '+p.bad+' · ออนไลน์ '+p.online+' เครื่อง</div></div>').join('');
+  $('upd').textContent='● อัปเดต '+new Date().toLocaleTimeString('th-TH')+' · เวลางาน '+d.clock.hm;
+  if(window.__setClock) window.__setClock(d.clock);
+},2000);
+</script>{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "shop/mobile_base.html" %}{% load static %}
+{% block title %}สแกนต่อเนื่อง · {{ d.shop.name }}{% endblock %}
+{% block bodyclass %}scan{% endblock %}
+{% block head %}<script src="{% static 'common/scanner.js' %}?v={{ scan_v }}"></script>{% endblock %}
+{% block body %}
+<div class="scan-app">
+  <div class="scan-top"{% if app.head %} style="background:{{ app.head }}"{% endif %}><a class="back" href="{{ app.base }}/">‹</a><div><div class="t">สแกนต่อเนื่อง</div><div class="s">{{ d.shop.name }} · กล้องเปิดค้างไว้</div></div><span class="auto" id="auto">● AUTO</span></div>
+  <div class="viewport" id="vp">
+    <video id="video" playsinline muted></video><canvas id="canvas" class="hidden"></canvas>
+    <div class="frame"></div>
+    <div class="nocam hidden" id="nocam"><div>กล้องใช้ได้เมื่อเปิดผ่าน HTTPS หรือ localhost<br>ใช้ปุ่ม <b>กรอกเลขเอง</b> หรือ <b>จำลองการสแกน</b> ด้านล่าง</div></div>
+    <div class="banner hidden" id="banner"><div style="font-size:1.6rem" id="b-ico">✓</div><div><b id="b-title"></b><span id="b-detail"></span></div></div>
+    <div class="hint">ส่องคูปองใบถัดไปได้ทันที · บี๊ปและสั่นเมื่อสแกนติด<span id="eng"></span></div>
+  </div>
+  <div class="scan-bottom">
+    <div class="row between"><span class="muted">{% if d.target %}เหลือต้องมอบ{% else %}ยอดสะสม{% endif %}</span><span><b style="font-size:1.7rem" id="count">{% if d.target %}{{ d.remaining }}{% else %}{{ d.ok }}{% endif %}</b> <span class="muted">{{ app.unit }}{% if d.target %} · มอบแล้ว <span id="done">{{ d.ok }}</span>/{{ d.target }}{% endif %}</span></span></div>
+    <div class="bar{% if not d.target %} hidden{% endif %}"><i id="bar" style="width:{{ d.pct|default:0 }}%"></i></div>
+    <div class="row between small"><span>รอบนี้สแกนผ่าน <b style="color:var(--ok)" id="r-ok">0</b> · ซ้ำ <b style="color:var(--bad)" id="r-bad">0</b></span><span id="qstate" class="muted">ส่งเข้าระบบแล้ว</span></div>
+    <div class="m-card" style="margin:0;max-height:220px;overflow:auto;padding:6px 14px" id="list"><div class="muted small" style="padding:12px 0">ยังไม่มีการสแกนในรอบนี้</div></div>
+    <div class="scan-actions"><button class="sq" id="torch" title="ไฟฉาย">⚡</button><button class="sq" id="manual" title="กรอกเลขคูปองเอง">⌨</button><a class="end" href="{{ app.base }}/">จบการสแกน</a></div>
+    {% if demo_mode %}<div class="demo-row">{% for m, label in app.demo %}<button class="btn" data-demo="{{ m }}">{{ label }}</button>{% endfor %}<button class="btn" id="offline">จำลองเน็ตหลุด</button></div>{% endif %}
+  </div>
+</div>
+<dialog id="dlg"><form method="dialog" id="mform"><h2>กรอกเลขคูปอง</h2><p class="small muted">เลขตัวใหญ่บนคูปอง เช่น 7K29-QXMA</p>
+  <input type="text" id="mcode" class="mono" style="width:100%;font-size:1.4rem;text-transform:uppercase" autocomplete="off" autocapitalize="characters">
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" value="cancel">ยกเลิก</button><button class="btn btn-primary" value="ok" id="msend">ส่ง</button></div></form></dialog>
+{% endblock %}
+{% block scripts %}<script>
+const code="{{ d.shop.code|escapejs }}", BASE="{{ app.base }}", QKEY='scanq_'+code;
+let offline=false, sessOk=0, sessBad=0, ctl=null;
+const $=(id)=>document.getElementById(id);
+const queue={get(){return JSON.parse(localStorage.getItem(QKEY)||'[]')},set(q){localStorage.setItem(QKEY,JSON.stringify(q));drawQ();},push(x){const q=this.get();q.push(x);this.set(q);}};
+const rid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+function drawQ(){const n=queue.get().length;$('qstate').textContent=n?('รอส่ง '+n+' ใบ'):(offline?'ออฟไลน์ (จำลอง)':'ส่งเข้าระบบแล้ว');$('qstate').style.color=n?'var(--warn)':'';}
+let bannerT=null;
+function banner(kind,title,detail){const b=$('banner');b.className='banner '+kind;$('b-ico').innerHTML=kind==='ok'?App.ICON_OK:kind==='wait'?App.ICON_WAIT:App.ICON_BAD;
+  $('b-title').textContent=title;$('b-detail').textContent=detail||'';$('vp').className='viewport '+(kind==='ok'?'ok':kind==='bad'?'bad':'');
+  clearTimeout(bannerT);bannerT=setTimeout(()=>{b.classList.add('hidden');$('vp').className='viewport';},2600);}
+function addRow(ok,ref,label,t,key){const l=$('list');if(!l.dataset.has){l.innerHTML='';l.dataset.has=1;}
+  const html='<div class="list-item"'+(key?' data-key="'+key+'"':'')+'><div class="ico '+(ok===null?'wait':ok?'ok':'bad')+'">'+(ok===null?App.ICON_WAIT:ok?App.ICON_OK:App.ICON_BAD)+'</div><div><b class="mono">'+App.esc(ref)+'</b><div class="small muted">'+App.esc(label)+'</div></div><div class="muted small">'+t+'</div></div>';
+  const old=key&&l.querySelector('[data-key="'+key+'"]');if(old)old.outerHTML=html;else l.insertAdjacentHTML('afterbegin',html);}
+function handle(r,quietBanner,key){
+  if(r.relogin){location=BASE+'/join/?revoked=1';return;}
+  if(r.result==='CLOSED'){banner('bad',r.title,'');App.beep(false);return;}
+  if(r.result==='HOLD'){banner('wait',r.title,r.detail);return;}  // same coupon still in front of the camera
+  const ok=r.ok; if(!r.replay){if(ok)sessOk++; else sessBad++;} $('r-ok').textContent=sessOk;$('r-bad').textContent=sessBad;
+  if(r.count!=null){const T={{ d.target|default:0 }};$('count').textContent=T?Math.max(0,T-r.count):r.count;if($('done'))$('done').textContent=r.count;$('bar').style.width=Math.min(100,r.count*100/{{ d.target|default:1 }})+'%';}
+  addRow(ok,r.short||'—',(ok?'บันทึกแล้ว +1':r.title)+(r.replay?' (ส่งซ้ำ ไม่นับเพิ่ม)':'')+(key?' · ส่งจากคิว':''),r.time||'',key);
+  if(!quietBanner){banner(ok?'ok':'bad',r.title,r.detail);App.beep(ok);}
+}
+const ENG={native:'ตัวอ่านในเครื่อง',zxing:'ZXing',jsqr:'jsQR'};
+function showEngine(s){$('eng').textContent=' · '+(ENG[s.engine]||s.engine)+(s.ms!=null?' '+s.ms+' ms':'');}
+function flash(){const v=$('vp');v.classList.add('hit');setTimeout(()=>v.classList.remove('hit'),180);}
+async function submit(content){
+  const item={ref:rid(),content:content,t:'…',ts:Date.now()};  // ts: when it was scanned -> sent as an age, so a wrong phone clock does not matter
+  if(offline||!navigator.onLine){queue.push(item);banner('wait','เก็บไว้ในเครื่องแล้ว','รอส่งเมื่อกลับมาออนไลน์ · {{ app.offline_hint }}');App.beep(true);addRow(null,content.split('|').pop().slice(0,4)+'…','รอส่ง',item.t,item.ref);return;}
+  try{const r=await App.api(BASE+'/api/scan',{content:content,ref:item.ref});if(r._status>=500)throw new Error('server');handle(r);}
+  catch(e){queue.push(item);banner('wait','เน็ตหลุด · เก็บไว้ในเครื่อง','ระบบจะส่งให้อัตโนมัติ');addRow(null,content.split('|').pop().slice(0,4)+'…','รอส่ง',item.t,item.ref);}
+}
+let flushing=false;
+async function flush(){if(flushing||offline||!navigator.onLine)return;const q=queue.get();if(!q.length)return;
+  flushing=true;const rest=[];
+  try{for(const it of q){try{const r=await App.api(BASE+'/api/scan',{content:it.content,ref:it.ref,queued:1,age:it.ts?Date.now()-it.ts:null});if(r._status>=500)throw 0;handle(r,true,it.ref);}catch(e){rest.push(it);}}}
+  finally{flushing=false;}
+  queue.set(rest);if(q.length&&!rest.length)App.toast('ส่งคิว '+q.length+' ใบเข้าระบบแล้ว');}
+setInterval(flush,3000);drawQ();
+// heartbeat: a scan page with nobody in the queue still tells the server "this phone is here",
+// so the Monitor does not flag the shop as lost while it waits for customers
+setInterval(async()=>{if(offline||!navigator.onLine)return;try{const r=await App.api(BASE+'/api/summary');if(r&&r.relogin)location=BASE+'/join/?revoked=1';}catch(e){}},30000);
+// camera
+(async()=>{if(!Scanner.available()){$('nocam').classList.remove('hidden');$('auto').textContent='● MANUAL';return;}
+  try{ctl=await Scanner.start({video:$('video'),canvas:$('canvas'),dedupMs:3000,onStats:showEngine,
+    onCode:(c)=>{flash();submit(c);}});}
+  catch(e){$('nocam').classList.remove('hidden');$('nocam').innerHTML='<div>เปิดกล้องไม่ได้ ('+App.esc(e.message||e)+')<br>ใช้ปุ่มกรอกเลขเอง / จำลองการสแกน</div>';}})();
+$('torch').onclick=async()=>{if(!ctl){App.toast('ไม่มีกล้อง');return;}const on=!$('torch').classList.contains('on');if(await ctl.torch(on))$('torch').classList.toggle('on',on);else App.toast('เครื่องนี้ไม่รองรับไฟฉาย');};
+$('manual').onclick=()=>{$('mcode').value='';$('dlg').showModal();setTimeout(()=>$('mcode').focus(),50);};
+$('mform').onsubmit=(e)=>{if(e.submitter&&e.submitter.value==='ok'&&$('mcode').value.trim())submit($('mcode').value.trim());};
+document.querySelectorAll('[data-demo]').forEach(b=>b.onclick=async()=>{const r=await App.api(BASE+'/api/demo?mode='+b.dataset.demo);if(r.content)submit(r.content);else if(r.error)App.toast(r.error);});
+const off=$('offline');if(off)off.onclick=()=>{offline=!offline;off.classList.toggle('btn-primary',offline);off.textContent=offline?'กลับมาออนไลน์':'จำลองเน็ตหลุด';drawQ();if(!offline)flush();};
+window.addEventListener('online',flush);
+</script>{% endblock %}

@@ -1,0 +1,44 @@
+{% load static %}<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><link rel="icon" href="data:,"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-cookie" content="{{ csrf_cookie_name|default:'csrftoken' }}">
+<title>{% block title %}Event Host{% endblock %} · {{ event.event_name }}</title>
+<link rel="stylesheet" href="{% static 'common/app.css' %}">
+<script src="{% static 'common/app.js' %}"></script>
+{% block head %}{% endblock %}
+</head>
+<body>
+<header class="topbar host">
+  <a class="brand" href="/staff/" style="color:#fff;text-decoration:none">Event Host App <span class="zone-tag">ไม่มีข้อมูลพนักงาน</span></a>
+  {% if user.is_authenticated %}
+  <nav>
+    <a href="/staff/" class="{% if nav == 'dash' %}on{% endif %}">Dashboard</a>
+    <a href="/staff/cards/" class="{% if nav == 'cards' %}on{% endif %}">การ์ดเข้าร้าน</a>
+    {% if user.is_superuser %}
+    <a href="/staff/import/" class="{% if nav == 'import' %}on{% endif %}">นำเข้า CSV</a>
+    <span style="width:1px;background:rgba(255,255,255,.35);margin:4px 6px"></span>
+    <a href="/admin/">จัดการข้อมูล (Admin)</a>
+    {% endif %}
+  </nav>
+  {% endif %}
+  <div class="who">
+    <span class="clock-pill" id="clock-pill" title="เวลาปัจจุบัน">🕒 {{ clock.hm }}</span>
+    {% if event.settled_at %}<span class="clock-pill" style="background:#7A1A12">ปิดยอดแล้ว</span>{% endif %}
+    {% if user.is_authenticated %}<span>{{ user.username }}</span>
+    <form method="post" action="/logout/" class="inline">{% csrf_token %}<button>ออก</button></form>
+    {% else %}<a href="/login/">เข้าสู่ระบบ</a>{% endif %}
+  </div>
+</header>
+<main class="page {% block pageclass %}{% endblock %}">
+  {% for m in messages %}<div class="alert {% if m.tags == 'error' %}bad{% else %}{{ m.tags }}{% endif %}">{{ m }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+<script>
+(function(){const pill=document.getElementById('clock-pill');if(!pill)return;
+ setInterval(()=>{pill.firstChild.textContent='🕒 '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Bangkok'});},1000);
+ window.__setClock=()=>{};})();
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

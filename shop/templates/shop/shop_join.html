@@ -1,0 +1,22 @@
+{% extends "shop/mobile_base.html" %}
+{% block title %}เข้า{% if is_food %}ร้าน{% else %}จุดแจกน้ำ{% endif %}{% endblock %}
+{% block body %}
+<div class="m-app"><div class="m-head"><div class="ev">{{ event.event_name }}</div><h1>{% if is_food %}เข้าร้านค้า{% else %}เข้าจุดแจกน้ำ{% endif %}</h1><div class="dev">สแกน QR บนการ์ด หรือกรอกรหัส · ใช้ได้หลายเครื่อง</div></div>
+<div class="m-body"><div class="m-card">
+  {% if revoked %}<div class="alert warn">รหัสร้านถูกเปลี่ยน / เครื่องนี้ถูกตัดออก — เข้าใหม่ด้วยการ์ดล่าสุด</div>{% endif %}
+  {% if error %}<div class="alert bad">{{ error }}</div>{% endif %}
+  <form method="post">{% csrf_token %}
+    {% if shop_obj and k %}
+      <p style="margin-top:0">ยืนยันเข้า{% if is_food %}ร้าน{% else %}จุด{% endif %}</p>
+      <h2 style="font-size:1.4rem">{{ shop_obj.code }} · {{ shop_obj.name }}</h2>
+      <input type="hidden" name="s" value="{{ s }}"><input type="hidden" name="k" value="{{ k }}">
+      <button class="m-btn">ยืนยันเข้า{% if is_food %}ร้าน{% else %}จุดแจกน้ำ{% endif %}</button>
+    {% else %}
+      <div class="field"><label>รหัส{% if is_food %}ร้าน (เช่น S001){% else %}จุด (เช่น W01){% endif %}</label><input type="text" name="s" value="{{ s }}" autocapitalize="characters" required style="font-size:1.2rem"></div>
+      <div class="field"><label>รหัสเข้า 8 ตัว</label><input type="text" name="k" autocapitalize="characters" autocomplete="off" required class="mono" style="font-size:1.2rem;letter-spacing:.1em" placeholder="XXXX-XXXX"></div>
+      <button class="m-btn">เข้า{% if is_food %}ร้าน{% else %}จุดแจกน้ำ{% endif %}</button>
+    {% endif %}
+  </form>
+  <p class="tiny muted" style="margin-top:14px">กรอกผิด 10 ครั้ง ล็อก 15 นาที · เครื่องนี้ไม่ถูกบันทึก IP หรือหมายเลขเครื่อง</p>
+</div></div></div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "shop/base.html" %}
+{% block title %}นำเข้า CSV{% endblock %}
+{% block content %}
+<h1>นำเข้า CSV</h1>
+<div class="grid g-2-1" style="grid-template-columns:1fr 1fr">
+  <div class="card"><h2>คูปอง (อาหาร / น้ำดื่ม)</h2>
+    <p class="small muted">ไฟล์ที่ export จากระบบ WD · หัวคอลัมน์ <code>{{ coupon_cols }}</code> · type = FOOD หรือ WATER_COUPON · token ที่มีอยู่แล้วจะถูกข้าม</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="what" value="coupons">
+      <div class="field"><input type="file" name="file" accept=".csv,text/csv" required></div>
+      <button class="btn btn-primary">นำเข้าคูปอง</button></form></div>
+  <div class="card"><h2>ร้าน / จุดแจกน้ำ</h2>
+    <p class="small muted">หัวคอลัมน์ <code>{{ shop_cols }}</code> · kind = FOOD หรือ WATER_POINT · code ซ้ำ = ปรับข้อมูลร้านเดิม</p>
+    <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="what" value="shops">
+      <div class="field"><input type="file" name="file" accept=".csv,text/csv" required></div>
+      <button class="btn btn-primary">นำเข้าร้าน</button></form></div>
+</div>
+<p class="small muted" style="margin-top:14px">ไฟล์ที่มีคอลัมน์ข้อมูลบุคคล (รหัสพนักงาน ชื่อ แผนก หัวหน้า อีเมล ฯลฯ) จะถูกปฏิเสธทั้งไฟล์ — ระบบนี้เก็บแค่ token คูปองกับรหัสอ้างอิง</p>
+{% endblock %}

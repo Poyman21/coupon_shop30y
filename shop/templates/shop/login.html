@@ -1,0 +1,14 @@
+{% extends "shop/base.html" %}
+{% block title %}เข้าสู่ระบบ{% endblock %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:40px auto">
+  <h1>Event Host App</h1>
+  <p class="muted">ทีมงาน · ร้านค้าและจุดแจกน้ำเข้าระบบด้วย <a href="/shop/join/">การ์ดเข้าร้าน</a> / <a href="/water-point/join/">การ์ดจุดแจกน้ำ</a></p>
+  {% if form.errors %}<div class="alert bad">ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง</div>{% endif %}
+  <form method="post">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+    <div class="field"><label>ชื่อผู้ใช้</label><input type="text" name="username" autofocus required autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false"></div>
+    <div class="field"><label>รหัสผ่าน</label><input type="password" name="password" required autocomplete="current-password"></div>
+    <button class="btn btn-primary" style="width:100%">เข้าสู่ระบบ</button>
+  </form>
+</div>
+{% endblock %}

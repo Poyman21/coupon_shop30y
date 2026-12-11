@@ -1,0 +1,45 @@
+{% extends "shop/mobile_base.html" %}
+{% block title %}{{ d.shop.name }}{% endblock %}
+{% block body %}
+<div class="m-app">
+  <div class="m-head"{% if app.head %} style="background:{{ app.head }}"{% endif %}><div class="ev"><span>{{ event.event_name }}</span><span class="online" id="net">ออนไลน์</span></div>
+    <h1>{{ d.shop.name }}</h1><div class="dev">{{ d.shop.code }} · {{ d.device }} · ออนไลน์ <span id="online">{{ d.online }}</span> เครื่อง</div></div>
+  <div class="m-body">
+    {% if d.suspended %}<div class="alert bad">{{ app.place }}นี้ถูกระงับ — ติดต่อผู้ดูแลระบบ</div>{% endif %}
+    <div class="alert warn {% if d.open %}hidden{% endif %}" id="closed">{{ d.closed_reason }}</div>
+    <div class="m-card">
+      <div class="muted">{% if d.target %}เหลือต้องมอบ{% else %}{{ app.done }}{% endif %}</div>
+      <div class="row between" style="align-items:flex-end"><div class="big"><span id="big">{% if d.target %}{{ d.remaining }}{% else %}{{ d.ok }}{% endif %}</span> <small>{{ app.unit }}</small></div><div class="pct{% if not d.target %} hidden{% endif %}" id="pct">{{ d.pct|default:0 }}%</div></div>
+      <div class="bar{% if not d.target %} hidden{% endif %}" style="margin:12px 0"><i id="bar" style="width:{{ d.pct|default:0 }}%"></i></div>
+      <div class="row between small muted"><span id="remain">{% if not d.target %}ไม่ได้ตั้งเป้า{% elif d.remaining %}มอบแล้ว <b>{{ d.ok }}</b> / {{ d.target }} {{ app.unit }}{% else %}ครบยอดแล้ว · มอบ {{ d.ok }} {{ app.unit }}{% endif %}</span><span>ส่งข้อมูลล่าสุด <span id="last">{{ d.last|default:"—" }}</span></span></div>
+    </div>
+    <a class="m-btn" href="{{ app.base }}/scan/" style="margin-bottom:14px{% if app.head %};background:{{ app.head }}{% endif %}">▣ เริ่มสแกนต่อเนื่อง</a>
+    <div class="m-stats"><div><div class="small muted">สแกนผ่าน</div><div class="v" style="color:var(--ok)" id="s-ok">{{ d.ok }}</div></div>
+      <div><div class="small muted">ไม่ผ่าน/ซ้ำ</div><div class="v" style="color:var(--bad)" id="s-bad">{{ d.bad }}</div></div>
+      <div><div class="small muted">รอส่งข้อมูล</div><div class="v" id="s-q">0</div></div></div>
+    <div class="row between"><h2 style="margin:6px 0">สแกนล่าสุด (ทุกเครื่องของ{{ app.place }})</h2><a href="{{ app.base }}/history/" class="small">ดูทั้งหมด</a></div>
+    <div class="m-card" id="recent"></div>
+    <form method="post" action="{{ app.base }}/leave/" onsubmit="return confirm('ออกจาก{{ app.place }}บนเครื่องนี้?')">{% csrf_token %}<p class="tiny muted" id="swstate" style="text-align:center;margin:0 0 8px"></p><button class="btn btn-sm" style="width:100%;margin-bottom:20px">ออกจาก{{ app.place }} (เครื่องนี้)</button></form>
+  </div>
+  {% include "shop/_shop_nav.html" with on="home" %}
+</div>
+{% endblock %}
+{% block scripts %}{{ d|json_script:"d0" }}<script>
+const code="{{ d.shop.code|escapejs }}",BASE="{{ app.base }}",UNIT="{{ app.unit }}";
+function icon(r){return r==='OK'?'<div class="ico ok">'+App.ICON_OK+'</div>':'<div class="ico bad">'+App.ICON_BAD+'</div>';}
+function draw(d){
+  document.getElementById('big').textContent=d.target?Math.max(0,d.target-d.ok):d.ok; document.getElementById('pct').textContent=(d.pct||0)+'%';
+  document.getElementById('bar').style.width=Math.min(100,d.pct||0)+'%'; document.getElementById('last').textContent=d.last||'—';
+  document.getElementById('remain').innerHTML=(!d.target?'ไม่ได้ตั้งเป้า':d.ok<d.target?'มอบแล้ว <b>'+d.ok+'</b> / '+d.target+' '+UNIT:'ครบยอดแล้ว · มอบ '+d.ok+' '+UNIT);
+  document.getElementById('s-ok').textContent=d.ok; document.getElementById('s-bad').textContent=d.bad; document.getElementById('online').textContent=d.online;
+  document.getElementById('closed').classList.toggle('hidden',d.open); document.getElementById('closed').textContent=d.closed_reason;
+  document.getElementById('recent').innerHTML=d.recent.length?d.recent.map(r=>'<div class="list-item">'+icon(r.result)+'<div><b class="mono">'+App.esc(r.ref)+'</b><div class="small muted">'+App.esc(r.label)+' · '+App.esc(r.device)+'</div></div><div class="muted">'+r.t+'</div></div>').join(''):'<div class="muted small">ยังไม่มีการสแกน</div>';
+}
+draw(JSON.parse(document.getElementById('d0').textContent));
+const q=JSON.parse(localStorage.getItem('scanq_'+code)||'[]'); document.getElementById('s-q').textContent=q.length;
+setTimeout(()=>{const el=document.getElementById('swstate');
+  if(!('serviceWorker' in navigator)){el.textContent='⚠️ เบราว์เซอร์นี้เปิดแอปตอนไม่มีเน็ตไม่ได้ · คิวสแกนออฟไลน์ยังทำงาน';return;}
+  navigator.serviceWorker.getRegistration('/').then(r=>{el.textContent=r&&r.active?'✓ พร้อมใช้ออฟไลน์ — เปิดแอปได้แม้เน็ตหลุด':'⚠️ ยังเปิดแอปตอนไม่มีเน็ตไม่ได้ (ต้องใช้ใบรับรอง HTTPS ที่เครื่องเชื่อถือ) · คิวสแกนออฟไลน์ยังทำงาน';});},2500);
+App.poll(async()=>{const d=await App.api(BASE+'/api/summary'); if(d.relogin){location=BASE+'/join/?revoked=1';return;}
+  const net=document.getElementById('net'); if(d.error){net.textContent='ออฟไลน์';net.classList.add('off');return;} net.textContent='ออนไลน์';net.classList.remove('off'); draw(d);},3000);
+</script>{% endblock %}
