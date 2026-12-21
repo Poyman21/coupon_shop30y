@@ -206,6 +206,25 @@ class AdminActionTests(Base):
         r = self.client.post("/console/coupon/restore/", {"token": c.token})
         self.assertEqual(r.status_code, 403)
 
+    def test_coupon_clear_history_deletes_only_that_coupons_scans(self):
+        from shop.services import redeem
+        c, other = make_coupon(), make_coupon()
+        redeem.scan(qr(c), self.shop)
+        redeem.scan(qr(other), self.shop)
+        self.assertEqual(Redemption.objects.count(), 2)
+        self.client.post("/console/coupon/clear-history/", {"token": c.token, "q": c.short_code})
+        self.assertEqual(Redemption.objects.count(), 1)  # the other coupon's scan survives
+        self.assertFalse(Redemption.objects.filter(token=c.token).exists())
+        c.refresh_from_db()
+        self.assertEqual(c.uses_left, c.max_uses - 1)  # uses are not refilled by history deletion
+        self.assertTrue(AuditLog.objects.filter(action="CLEAR_TOKEN_SCANS").exists())
+
+    def test_coupon_clear_history_is_admin_only(self):
+        c = make_coupon()
+        self.client.force_login(self.staff)
+        r = self.client.post("/console/coupon/clear-history/", {"token": c.token})
+        self.assertEqual(r.status_code, 403)
+
     def test_exports(self):
         for what in ("coupons", "redemptions", "food_scans", "water_scans", "settlement", "audit"):
             r = self.client.get(f"/console/export/{what}.csv")

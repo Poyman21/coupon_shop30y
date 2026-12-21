@@ -16,6 +16,7 @@ urlpatterns = [
     path("console/food/", a.admin_food),
     path("console/food/void/", a.admin_food_void),
     path("console/coupon/restore/", a.admin_coupon_restore),
+    path("console/coupon/clear-history/", a.admin_coupon_clear_history),
     path("console/water/", a.admin_water),
     path("console/batch-rules/", a.admin_batch_window),
     path("console/import/upload/", a.import_upload),

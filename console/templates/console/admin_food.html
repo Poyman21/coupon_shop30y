@@ -31,6 +31,7 @@
     <div class="row" style="margin-top:10px;gap:8px">
       {% if found.status == 'ACTIVE' %}<form method="post" action="/console/food/void/" onsubmit="return confirm('ยกเลิกคูปองใบนี้?')">{% csrf_token %}<input type="hidden" name="token" value="{{ found.token }}"><input type="hidden" name="q" value="{{ q }}"><button class="btn btn-danger btn-sm">ยกเลิกคูปองใบนี้</button></form>{% endif %}
       {% if found.status == 'VOID' or found.uses_left < found.max_uses %}<form method="post" action="/console/coupon/restore/" onsubmit="return confirm('กู้คูปองใบนี้? สถานะกลับเป็นใช้งาน + สิทธิ์คืนเต็ม {{ found.max_uses }}')">{% csrf_token %}<input type="hidden" name="token" value="{{ found.token }}"><input type="hidden" name="q" value="{{ q }}"><button class="btn btn-sm">กู้คูปองใบนี้{% if found.status == 'VOID' %} (เลิกยกเลิก){% endif %}{% if found.uses_left < found.max_uses %} + คืนสิทธิ์เต็ม{% endif %}</button></form>{% endif %}
+      {% if history %}<form method="post" action="/console/coupon/clear-history/" onsubmit="return confirm('ลบประวัติสแกนของใบนี้ {{ history|length }} รายการ? ยอดร้านที่สแกนจะหายไปด้วย')">{% csrf_token %}<input type="hidden" name="token" value="{{ found.token }}"><input type="hidden" name="q" value="{{ q }}"><button class="btn btn-sm btn-danger">ลบประวัติสแกนใบนี้ ({{ history|length }})</button></form>{% endif %}
     </div>
   {% endif %}
 </div>

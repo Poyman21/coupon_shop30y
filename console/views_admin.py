@@ -164,6 +164,22 @@ def admin_coupon_restore(request):
 
 @admin_only
 @require_POST
+def admin_coupon_clear_history(request):
+    """Delete one coupon's scan records only (test-round cleanup) -- the coupon itself, its uses and
+    every other coupon's history stay untouched."""
+    c = Coupon.objects.filter(pk=request.POST.get("token", "")).first()
+    if not c:
+        messages.error(request, "ไม่พบคูปอง")
+        return redirect("/console/food/")
+    n, _ = Redemption.objects.filter(token=c.token).delete()
+    water = c.kind == Coupon.WATER
+    log(_u(request), "CLEAR_TOKEN_SCANS", c.token[:4] + "…", f"{c.short_code} ลบประวัติสแกน {n} รายการ")
+    messages.warning(request, f"ลบประวัติสแกนของ {c.short_code} แล้ว {n} รายการ · สิทธิ์คูปองไม่เปลี่ยน (กู้สิทธิ์แยกได้ที่ปุ่มกู้คูปอง)")
+    return redirect(f"/console/{'water' if water else 'food'}/?q={request.POST.get('q', '')}")
+
+
+@admin_only
+@require_POST
 def admin_batch_window(request):
     b = request.POST.get("batch_id", "")
     back = _BACK.get(request.POST.get("kind"), "/console/food/")
