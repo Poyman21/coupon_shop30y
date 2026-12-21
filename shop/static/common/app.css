@@ -225,12 +225,18 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 pre.code { background: #1F1A17; color: #F3EBE1; padding: 12px 14px; border-radius: 12px; overflow-x: auto; font-size: .8rem; line-height: 1.5; }
 
 /* ---------- site map (monitor + editor) ---------- */
-.smap { position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: #2a2a2a; user-select: none; touch-action: none; }
+.smap-outer { position: relative; width: 100%; }
+.smap-scroll { display: flex; overflow: auto; width: 100%; max-height: 82vh; border-radius: 12px; }
+.smap-zoom { position: absolute; top: 8px; right: 8px; z-index: 20; display: flex; gap: 4px; }
+.smap-zoom button { width: 28px; height: 28px; border: none; border-radius: 8px; background: rgba(31,26,23,.82); color: #fff; font-size: 17px; line-height: 1; cursor: pointer; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+.smap-zoom button:hover { background: rgba(31,26,23,.95); }
+.smap-zoom .z-reset { width: auto; padding: 0 8px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.smap { flex: none; margin: auto; position: relative; width: 100%; border-radius: 12px; overflow: hidden; background: #2a2a2a; user-select: none; touch-action: pan-x pan-y; }
 .smap > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; filter: saturate(.75) brightness(.92); }
 .smap > canvas { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: normal; }
 .smap-pins { position: absolute; inset: 0; }
 .smap.edit { cursor: crosshair; }
-.smap-pin { position: absolute; transform: translate(-7px, -7px); display: flex; align-items: center; gap: 4px; text-decoration: none; color: #1F1A17; z-index: 2; }
+.smap-pin { touch-action: none; position: absolute; transform: translate(-7px, -7px); display: flex; align-items: center; gap: 4px; text-decoration: none; color: #1F1A17; z-index: 2; }
 .smap-pin:hover { z-index: 5; }
 .smap.edit .smap-pin { cursor: grab; }
 .smap-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.4); flex: none; }
@@ -245,6 +251,7 @@ pre.code { background: #1F1A17; color: #F3EBE1; padding: 12px 14px; border-radiu
 .smap-legend .smap-dot { width: 11px; height: 11px; border-width: 1.5px; margin-left: 10px; }
 .smap-wrap:fullscreen { background: #111; padding: 12px; display: flex; align-items: center; justify-content: center; }
 .smap-wrap:fullscreen .smap { width: auto; height: calc(100vh - 24px); max-width: 100%; }
+.smap-wrap:fullscreen .smap-scroll { max-height: none; }
 .map-list { max-height: 640px; overflow: auto; }
 .map-list .it { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; }
 .map-list .it:hover { background: var(--line-2); }

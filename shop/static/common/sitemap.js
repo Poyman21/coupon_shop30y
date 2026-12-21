@@ -23,6 +23,49 @@
     const img = el.querySelector("img"), cv = el.querySelector("canvas"), pins = el.querySelector(".smap-pins"), tip = el.querySelector(".smap-tip");
     let items = [], ro = {}, drag = null;
 
+    // zoom: the map sits in a scrollable viewport; zooming just grows the map's width (pins are %-placed,
+    // so they scale along) and the user pans with the scrollbars. Wheel over the map zooms to the cursor.
+    const outer = document.createElement("div");
+    outer.className = "smap-outer";
+    const scroll = document.createElement("div");
+    scroll.className = "smap-scroll";
+    el.parentNode.insertBefore(outer, el);
+    scroll.appendChild(el);
+    outer.appendChild(scroll);
+    const zc = document.createElement("div");
+    zc.className = "smap-zoom";
+    zc.innerHTML = '<button type="button" data-z="in" title="ซูมเข้า">+</button><button type="button" data-z="out" title="ซูมออก">−</button>' +
+      '<button type="button" data-z="reset" class="z-reset" title="กลับขนาดพอดีจอ">100%</button>';
+    outer.appendChild(zc);
+    let zoom = 1;
+    const zReset = zc.querySelector(".z-reset");
+
+    function setZoom(z, px, py) {
+      z = Math.max(1, Math.min(5, z));
+      if (Math.abs(z - zoom) < 0.001) return;
+      const r = scroll.getBoundingClientRect();
+      const ox = px != null ? px - r.left : r.width / 2, oy = py != null ? py - r.top : r.height / 2;
+      const fx = (scroll.scrollLeft + ox) / scroll.scrollWidth, fy = (scroll.scrollTop + oy) / scroll.scrollHeight;
+      zoom = z;
+      el.style.width = z === 1 ? "" : z * 100 + "%";
+      zReset.textContent = Math.round(z * 100) + "%";
+      requestAnimationFrame(() => {
+        scroll.scrollLeft = fx * scroll.scrollWidth - ox;
+        scroll.scrollTop = fy * scroll.scrollHeight - oy;
+      });
+    }
+    zc.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.z === "in") setZoom(zoom * 1.5);
+      else if (b.dataset.z === "out") setZoom(zoom / 1.5);
+      else setZoom(1);
+    });
+    scroll.addEventListener("wheel", (e) => {
+      if (e.deltaY > 0 && zoom <= 1) return;  // at 100% a down-scroll belongs to the page
+      e.preventDefault();
+      setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY);
+    }, { passive: false });
+
     function frac(ev) {
       const r = el.getBoundingClientRect();
       return { x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) };
@@ -78,6 +121,9 @@
 
     if (opts.editable) {
       el.classList.add("edit");
+      // a press on empty map either pans (mouse drag) or places (a clean click with barely any movement);
+      // touch panning is native (touch-action), the browser cancels the pointer once it takes over
+      let pan = null;
       el.addEventListener("pointerdown", (e) => {
         const a = e.target.closest(".smap-pin");
         if (a) {
@@ -85,14 +131,24 @@
           drag = { code: a.dataset.code, a, moved: false };
           a.setPointerCapture(e.pointerId);
           opts.onPick && opts.onPick(a.dataset.code);
+          return;
         }
+        pan = { x0: e.clientX, y0: e.clientY, sl: scroll.scrollLeft, st: scroll.scrollTop, moved: false, mouse: e.pointerType === "mouse" };
+        if (pan.mouse) el.setPointerCapture(e.pointerId);
       });
       el.addEventListener("pointermove", (e) => {
-        if (!drag) return;
-        const f = frac(e);
-        drag.moved = true; drag.f = f;
-        drag.a.style.left = f.x * 100 + "%"; drag.a.style.top = f.y * 100 + "%";
-        tip.classList.add("hidden");
+        if (drag) {
+          const f = frac(e);
+          drag.moved = true; drag.f = f;
+          drag.a.style.left = f.x * 100 + "%"; drag.a.style.top = f.y * 100 + "%";
+          tip.classList.add("hidden");
+          return;
+        }
+        if (pan) {
+          const dx = e.clientX - pan.x0, dy = e.clientY - pan.y0;
+          if (Math.abs(dx) + Math.abs(dy) > 5) pan.moved = true;
+          if (pan.moved && pan.mouse) { scroll.scrollLeft = pan.sl - dx; scroll.scrollTop = pan.st - dy; }
+        }
       });
       el.addEventListener("pointerup", (e) => {
         if (drag) {
@@ -105,10 +161,15 @@
           }
           return;
         }
-        if (e.target.closest(".smap-pin")) return;
-        const f = frac(e);
-        opts.onPlace && opts.onPlace(f.x, f.y);
+        if (pan) {
+          const p = pan; pan = null;
+          if (!p.moved && !e.target.closest(".smap-pin")) {
+            const f = frac(e);
+            opts.onPlace && opts.onPlace(f.x, f.y);
+          }
+        }
       });
+      el.addEventListener("pointercancel", () => { pan = null; drag = null; });
     }
 
     new ResizeObserver(() => drawHeat()).observe(el);
