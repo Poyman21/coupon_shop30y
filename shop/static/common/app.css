@@ -238,7 +238,10 @@ pre.code { background: #1F1A17; color: #F3EBE1; padding: 12px 14px; border-radiu
 .smap.edit { cursor: crosshair; }
 .smap-pin { touch-action: none; position: absolute; transform: translate(-7px, -7px); display: flex; align-items: center; gap: 4px; text-decoration: none; color: #1F1A17; z-index: 2; }
 .smap-pin:hover { z-index: 5; }
-.smap.edit .smap-pin { cursor: grab; }
+/* edit mode: only the dot itself is interactive — labels must not swallow clicks meant for the map
+   or for pins hidden underneath them (dense booth rows overlap heavily at fit-to-width zoom) */
+.smap.edit .smap-pin { pointer-events: none; }
+.smap.edit .smap-pin .smap-dot { pointer-events: auto; cursor: grab; }
 .smap-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.45), 0 1px 3px rgba(0,0,0,.4); flex: none; }
 .smap-dot.water { background: #1D6FD8; border-radius: 4px; }
 .smap-lab { background: rgba(255,255,255,.92); border-radius: 6px; padding: 0 6px; font-size: .72rem; line-height: 1.5; white-space: nowrap; box-shadow: 0 1px 3px rgba(0,0,0,.35); }

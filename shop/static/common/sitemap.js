@@ -128,19 +128,25 @@
         const a = e.target.closest(".smap-pin");
         if (a) {
           e.preventDefault();
-          drag = { code: a.dataset.code, a, moved: false };
-          a.setPointerCapture(e.pointerId);
+          drag = { code: a.dataset.code, moved: false };
+          // capture on el (never leaves the document) — picking the pin re-renders every pin, so the
+          // pin element itself is gone mid-drag; capture on it would die with it
+          try { el.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events have no active pointer */ }
           opts.onPick && opts.onPick(a.dataset.code);
           return;
         }
         pan = { x0: e.clientX, y0: e.clientY, sl: scroll.scrollLeft, st: scroll.scrollTop, moved: false, mouse: e.pointerType === "mouse" };
-        if (pan.mouse) el.setPointerCapture(e.pointerId);
+        if (pan.mouse) try { el.setPointerCapture(e.pointerId); } catch (_) {}
       });
       el.addEventListener("pointermove", (e) => {
         if (drag) {
           const f = frac(e);
           drag.moved = true; drag.f = f;
-          drag.a.style.left = f.x * 100 + "%"; drag.a.style.top = f.y * 100 + "%";
+          // move the pin by updating its data and re-rendering — the pin elements are recreated by
+          // onPick's render anyway, so dragging a live element reference would silently break
+          const it = items.find((i) => i.code === drag.code);
+          if (it) { it.x = f.x; it.y = f.y; }
+          drawPins();
           tip.classList.add("hidden");
           return;
         }
@@ -153,9 +159,7 @@
       el.addEventListener("pointerup", (e) => {
         if (drag) {
           const d = drag; drag = null;
-          if (d.moved && d.f) {
-            const it = items.find((i) => i.code === d.code);
-            if (it) { it.x = d.f.x; it.y = d.f.y; }
+          if (d.moved && d.f) {  // item position was already updated live during the drag
             drawHeat();
             opts.onMove && opts.onMove(d.code, d.f.x, d.f.y);
           }
