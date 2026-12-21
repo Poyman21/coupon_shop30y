@@ -167,6 +167,28 @@ class AdminActionTests(Base):
         self.assertEqual((r["result"], r["dry"]), ("OK", True))
         self.assertFalse(Redemption.objects.exists())
 
+    def test_reset_scans_wipes_history_and_restores_coupon_uses(self):
+        from shop.services import redeem
+        c = make_coupon()
+        self.assertEqual(redeem.scan(qr(c), self.shop)["result"], "OK")
+        c.refresh_from_db()
+        self.assertEqual(c.uses_left, c.max_uses - 1)
+        self.assertEqual(Redemption.objects.count(), 1)
+        self.client.post("/console/reset-scans/", {"confirm": "ผิด"})
+        self.assertEqual(Redemption.objects.count(), 1)  # wrong confirmation: nothing happens
+        self.client.post("/console/reset-scans/", {"confirm": "ลบข้อมูล"})
+        self.assertEqual(Redemption.objects.count(), 0)
+        c.refresh_from_db()
+        self.assertEqual(c.uses_left, c.max_uses)
+        self.assertTrue(Coupon.objects.exists())  # coupons / shops / links survive, only scan data goes
+        self.assertTrue(access.is_issued(Shop.objects.get(code="S001")))
+        self.assertTrue(AuditLog.objects.filter(action="RESET_SCANS").exists())
+
+    def test_reset_scans_is_admin_only(self):
+        self.client.force_login(self.staff)
+        r = self.client.post("/console/reset-scans/", {"confirm": "ลบข้อมูล"})
+        self.assertEqual(r.status_code, 403)
+
     def test_exports(self):
         for what in ("coupons", "redemptions", "food_scans", "water_scans", "settlement", "audit"):
             r = self.client.get(f"/console/export/{what}.csv")

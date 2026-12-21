@@ -3,6 +3,7 @@ import json
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from console.models import ImportJob, PurgeReport, log
@@ -72,6 +73,17 @@ def purge(actor):
     rep = PurgeReport.objects.create(actor=actor, counts=counts)
     log(actor, "PURGE", f"report #{rep.id}", ", ".join(f"{k} {v:,}" for k, v in counts.items()))
     return rep
+
+
+@transaction.atomic
+def reset_scans(actor):
+    """Pre-event reset after a test round: wipe every scan record and hand the uses they deducted back
+    to the coupons. Coupons, shops, login links and the map stay exactly as they are."""
+    n = Redemption.objects.count()
+    Redemption.objects.all().delete()
+    coupons = Coupon.objects.all().update(uses_left=F("max_uses"))
+    log(actor, "RESET_SCANS", "-", f"ลบประวัติสแกน {n:,} รายการ · คืนสิทธิ์คูปอง {coupons:,} ใบ")
+    return n, coupons
 
 
 def report_json(rep):

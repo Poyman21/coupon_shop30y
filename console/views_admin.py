@@ -397,7 +397,19 @@ def admin_settings(request):
             messages.error(request, f"ไม่สำเร็จ: {e}")
         return redirect("/console/settings/")
     return render(request, "console/admin_settings.html", {"nav": "settings", "s": s, "open": _local_input(s.scan_open_at),
-                                                           "close": _local_input(s.scan_close_at)})
+                                                           "close": _local_input(s.scan_close_at), "scans": Redemption.objects.count()})
+
+
+@admin_only
+@require_POST
+def admin_reset_scans(request):
+    """Wipe test-round scan data: every Redemption row goes and coupons get their uses back."""
+    if request.POST.get("confirm") != "ลบข้อมูล":
+        messages.error(request, "พิมพ์ ลบข้อมูล เพื่อยืนยัน")
+        return redirect("/console/settings/")
+    n, coupons = closing.reset_scans(_u(request))
+    messages.warning(request, f"ล้างข้อมูลสแกนแล้ว: ลบประวัติ {n:,} รายการ · คืนสิทธิ์คูปอง {coupons:,} ใบ")
+    return redirect("/console/settings/")
 
 
 # =============================================================== export

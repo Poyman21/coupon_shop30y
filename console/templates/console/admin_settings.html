@@ -1,4 +1,4 @@
-{% extends "console/base.html" %}
+{% extends "console/base.html" %}{% load humanize %}
 {% block pageclass %}narrow{% endblock %}
 {% block content %}
 <h1>ตั้งค่างาน</h1>
@@ -12,4 +12,13 @@
   <p class="small muted" style="margin-top:14px">สิทธิ์: Staff-WD ตั้งเป้าร้าน · ปิดยอด · export รายการสแกนราย QR ได้เสมอ · Staff-CW ดู Monitor + export รายงานเท่านั้น</p>
   <div style="margin-top:16px"><button class="btn btn-primary">บันทึก</button></div>
 </form>
+<h2 style="margin-top:24px">ล้างข้อมูลสแกน (หลังทดสอบระบบ)</h2>
+<div class="card">
+  <p class="small muted" style="margin-top:0">ลบประวัติการสแกนทั้งหมด และคืนสิทธิ์คูปองที่ถูกหักไปตอนทดสอบกลับเต็มทุกใบ ·
+    คูปอง ร้านค้า ลิงก์เข้าร้าน และตำแหน่งบนแผนที่<b>อยู่ครบเหมือนเดิม</b> · ตอนนี้มีประวัติสแกน {{ scans|intcomma }} รายการ</p>
+  <div class="alert warn" style="margin-bottom:12px">ใช้เฉพาะช่วงทดสอบก่อนวันงานเท่านั้น — ถ้ากดในงานจริง ยอดที่ร้านสแกนมาทั้งหมดจะหายและย้อนกลับไม่ได้</div>
+  <form method="post" action="/console/reset-scans/" onsubmit="return confirm('ยืนยันลบประวัติสแกนทั้งหมดและคืนสิทธิ์คูปอง?')">{% csrf_token %}
+    <div class="field"><label>พิมพ์ <b>ลบข้อมูล</b> เพื่อยืนยัน</label><input type="text" name="confirm" autocomplete="off" required></div>
+    <button class="btn btn-danger" {% if not scans %}disabled{% endif %}>ล้างประวัติสแกน + คืนสิทธิ์คูปอง</button></form>
+</div>
 {% endblock %}

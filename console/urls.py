@@ -29,6 +29,7 @@ urlpatterns = [
     path("console/users/", a.admin_users),
     path("console/users/mfa/", a.admin_mfa),
     path("console/settings/", a.admin_settings),
+    path("console/reset-scans/", a.admin_reset_scans),
     path("console/export/", a.admin_export),
     path("console/export/<str:what>.csv", a.admin_export_file),
     path("console/purge/", a.admin_purge),
