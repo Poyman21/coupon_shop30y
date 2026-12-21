@@ -79,10 +79,10 @@ def _card(pdf, x, y, w, h, shop, event_name, origin):
     kind_th = "การ์ดเข้าแอปร้านอาหาร" if shop.is_food else "การ์ดเข้าแอปจุดแจกน้ำ"
     pk.text(pdf, x + m + 4, y + m + 3, event_name, size=8, color=(255, 255, 255), w=iw - 8)
     pk.text(pdf, x + m + 4, y + m + 9.5, kind_th, size=13, bold=True, color=(255, 255, 255), w=iw - 8)
-    pk.text(pdf, x + m, y + 33, f"{shop.code} · โซน {shop.zone or '-'}", size=10, color=pk.MUTED, w=iw, align="C")
-    pk.text(pdf, x + m, y + 39, shop.name, size=15, bold=True, w=iw, align="C")
     qs = 56
-    pk.draw_qr(pdf, login_url(shop, origin), x + (w - qs) / 2, y + 48, qs)
+    pk.draw_qr(pdf, login_url(shop, origin), x + (w - qs) / 2, y + 31, qs)
+    pk.text(pdf, x + m, y + 90, shop.name, size=15, bold=True, w=iw, align="C")
+    pk.text(pdf, x + m, y + 97, f"{shop.code} · โซน {shop.zone or '-'}", size=10, color=pk.MUTED, w=iw, align="C")
     pk.text(pdf, x + m, y + 105.5, "สแกน QR ด้วยกล้องมือถือ → เข้าแอปร้านได้ทันที", size=8.5, bold=True, w=iw, align="C")
     pk.text(pdf, x + m, y + 111, "สแกนไม่ได้: เปิด " + manual_url(shop.kind, origin).replace("https://", "").replace("http://", ""),
             size=7, color=pk.MUTED, w=iw, align="C")
