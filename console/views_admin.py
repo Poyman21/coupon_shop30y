@@ -145,6 +145,25 @@ def admin_food_void(request):
 
 @admin_only
 @require_POST
+def admin_coupon_restore(request):
+    """Undo a void and/or hand the uses back to one coupon -- e.g. after it was scanned in a test round.
+    Every restore is audit-logged; in the live event a refilled coupon can be spent twice."""
+    c = Coupon.objects.filter(pk=request.POST.get("token", "")).first()
+    if not c:
+        messages.error(request, "ไม่พบคูปอง")
+        return redirect("/console/food/")
+    c.status = Coupon.ACTIVE
+    c.uses_left = c.max_uses
+    c.save(update_fields=["status", "uses_left"])
+    water = c.kind == Coupon.WATER
+    log(_u(request), "RESTORE_TOKEN", c.token[:4] + "…",
+        f"{c.short_code} คืนสถานะ + สิทธิ์ {c.max_uses} · " + ("คูปองน้ำดื่ม" if water else "คูปองอาหาร"))
+    messages.success(request, f"กู้คูปอง {c.short_code} แล้ว · สถานะใช้งาน + สิทธิ์เต็ม {c.max_uses}")
+    return redirect(f"/console/{'water' if water else 'food'}/?q={request.POST.get('q', '')}")
+
+
+@admin_only
+@require_POST
 def admin_batch_window(request):
     b = request.POST.get("batch_id", "")
     back = _BACK.get(request.POST.get("kind"), "/console/food/")

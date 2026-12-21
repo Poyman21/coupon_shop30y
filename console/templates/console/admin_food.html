@@ -28,7 +28,10 @@
     <table class="tbl" style="margin-top:12px"><tr><th>เวลา</th><th>{% if water %}จุด{% else %}ร้าน{% endif %}</th><th>เครื่อง</th><th>ผล</th></tr>
     {% for h in history %}<tr><td>{{ h.created_at|date:"H:i:s" }}</td><td>{{ h.shop.code }} {{ h.shop.name }}</td><td class="small">{{ h.device.device_label|default:"—" }}</td><td><span class="badge {% if h.result == 'OK' %}ok{% else %}bad{% endif %}">{{ h.result }}</span></td></tr>
     {% empty %}<tr><td colspan="4" class="muted">ยังไม่มีการสแกน</td></tr>{% endfor %}</table>
-    {% if found.status == 'ACTIVE' %}<form method="post" action="/console/food/void/" style="margin-top:10px" onsubmit="return confirm('ยกเลิกคูปองใบนี้?')">{% csrf_token %}<input type="hidden" name="token" value="{{ found.token }}"><input type="hidden" name="q" value="{{ q }}"><button class="btn btn-danger btn-sm">ยกเลิกคูปองใบนี้</button></form>{% endif %}
+    <div class="row" style="margin-top:10px;gap:8px">
+      {% if found.status == 'ACTIVE' %}<form method="post" action="/console/food/void/" onsubmit="return confirm('ยกเลิกคูปองใบนี้?')">{% csrf_token %}<input type="hidden" name="token" value="{{ found.token }}"><input type="hidden" name="q" value="{{ q }}"><button class="btn btn-danger btn-sm">ยกเลิกคูปองใบนี้</button></form>{% endif %}
+      {% if found.status == 'VOID' or found.uses_left < found.max_uses %}<form method="post" action="/console/coupon/restore/" onsubmit="return confirm('กู้คูปองใบนี้? สถานะกลับเป็นใช้งาน + สิทธิ์คืนเต็ม {{ found.max_uses }}')">{% csrf_token %}<input type="hidden" name="token" value="{{ found.token }}"><input type="hidden" name="q" value="{{ q }}"><button class="btn btn-sm">กู้คูปองใบนี้{% if found.status == 'VOID' %} (เลิกยกเลิก){% endif %}{% if found.uses_left < found.max_uses %} + คืนสิทธิ์เต็ม{% endif %}</button></form>{% endif %}
+    </div>
   {% endif %}
 </div>
 {% endblock %}

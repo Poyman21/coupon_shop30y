@@ -189,6 +189,23 @@ class AdminActionTests(Base):
         r = self.client.post("/console/reset-scans/", {"confirm": "ลบข้อมูล"})
         self.assertEqual(r.status_code, 403)
 
+    def test_coupon_restore_unvoids_and_refills(self):
+        from shop.services import redeem
+        c = make_coupon(max_uses=2, uses_left=2)
+        self.assertEqual(redeem.scan(qr(c), self.shop)["result"], "OK")
+        Coupon.objects.filter(pk=c.pk).update(status=Coupon.VOID)
+        self.client.post("/console/coupon/restore/", {"token": c.token, "q": c.short_code})
+        c.refresh_from_db()
+        self.assertEqual((c.status, c.uses_left), (Coupon.ACTIVE, c.max_uses))
+        self.assertTrue(AuditLog.objects.filter(action="RESTORE_TOKEN").exists())
+        self.assertEqual(redeem.scan(qr(c), self.shop)["result"], "OK")  # usable again
+
+    def test_coupon_restore_is_admin_only(self):
+        c = make_coupon()
+        self.client.force_login(self.staff)
+        r = self.client.post("/console/coupon/restore/", {"token": c.token})
+        self.assertEqual(r.status_code, 403)
+
     def test_exports(self):
         for what in ("coupons", "redemptions", "food_scans", "water_scans", "settlement", "audit"):
             r = self.client.get(f"/console/export/{what}.csv")
